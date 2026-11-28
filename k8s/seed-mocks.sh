@@ -29,7 +29,8 @@ login() {
 
 # query <endpoint> <l8ql> -> prints HTTP code; body in $QBODY_FILE
 QBODY_FILE="$(mktemp)"
-trap 'rm -f "${QBODY_FILE}"' EXIT
+TARGETS_FILE="$(mktemp)"
+trap 'rm -f "${QBODY_FILE}" "${TARGETS_FILE}"' EXIT
 query() {
   curl -sk -o "${QBODY_FILE}" -w '%{http_code}' -G "${ADDRESS}${PREFIX}$1" \
     -H "Authorization: Bearer ${TOKEN}" --data-urlencode "body={\"text\":\"$2\"}"
@@ -51,9 +52,9 @@ done
 [ "${CODE}" = "200" ] || { echo "Targets endpoint not ready (HTTP ${CODE})"; cat "${QBODY_FILE}"; exit 1; }
 
 echo "Registering l8opensim targets (base + gpus) ..."
-TARGETS_JSON="$(cd "${SCRIPT_DIR}/../go" && go run ./tests/seed base gpus)"
+(cd "${SCRIPT_DIR}/../go" && go run ./tests/seed "${TARGETS_FILE}" base gpus)
 CODE="$(curl -sk -o "${QBODY_FILE}" -w '%{http_code}' -X POST "${ADDRESS}${PREFIX}/91/Targets" \
-  -H "Authorization: Bearer ${TOKEN}" -H 'Content-Type: application/json' -d "${TARGETS_JSON}")"
+  -H "Authorization: Bearer ${TOKEN}" -H 'Content-Type: application/json' --data-binary "@${TARGETS_FILE}")"
 [ "${CODE}" = "200" ] || { echo "POST targets failed (HTTP ${CODE})"; cat "${QBODY_FILE}"; exit 1; }
 
 # total <endpoint> <l8ql> -> keyCount Total (page 0 is the only page with real counts)

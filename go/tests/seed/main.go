@@ -13,13 +13,16 @@
  * limitations under the License.
  */
 
-// Command seed prints, as protojson, the L8PTargetList that k8s/seed-mocks.sh
+// Command seed writes, as protojson, the L8PTargetList that k8s/seed-mocks.sh
 // POSTs to /probler/91/Targets. It reuses the same target builders and IP ranges
 // as `prctl <host> add devices base|gpus` (go/prob/common/commands/addDevices.go),
 // which match the devices k8s/sim-start.sh creates in l8opensim. Targets are
 // created Up so collection starts immediately.
 //
-// Usage: go run ./tests/seed [base] [gpus]
+// The JSON goes to its own file, not stdout: imported packages may log to stdout,
+// and the file is POSTed as is.
+//
+// Usage: go run ./tests/seed <output file> [base] [gpus]
 package main
 
 import (
@@ -34,7 +37,12 @@ import (
 )
 
 func main() {
-	kinds := os.Args[1:]
+	if len(os.Args) < 2 {
+		fmt.Fprintln(os.Stderr, "usage: seed <output file> [base] [gpus]")
+		os.Exit(1)
+	}
+	outFile := os.Args[1]
+	kinds := os.Args[2:]
 	if len(kinds) == 0 {
 		kinds = []string{"base", "gpus"}
 	}
@@ -62,5 +70,8 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	fmt.Println(string(out))
+	if err = os.WriteFile(outFile, out, 0644); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }
