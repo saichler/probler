@@ -14,12 +14,14 @@ Layer 8 Ecosystem is licensed under the Apache License, Version 2.0.
 
 import { test, expect, assertNoPageErrors } from '../../fixtures/test';
 import { Api, safeCleanup } from '../../fixtures/api';
+import { ApiKeyListener, createApiKey, listenForApiKeys } from '../../fixtures/apikeys';
 import { ENV } from '../../fixtures/env';
 import { runTag } from '../../fixtures/formdata';
 import { desktopServicesPerModule } from '../../fixtures/inventory';
 import { DesktopNav } from '../../pages/DesktopNav';
 import { DesktopTable } from '../../pages/DesktopTable';
 import { Popup } from '../../pages/Popup';
+import { Browser } from '@playwright/test';
 
 const KEYS = '/71/ApiKeys';
 const USERS = '/73/users';
@@ -38,13 +40,17 @@ type ApiKey = {
 const keyQuery = (keyId: string) => ({ text: `select * from L8ApiKey where keyId='${keyId}'` });
 const OWN_KEYS = { text: 'select * from L8ApiKey limit 50 page 0' };
 
-/** Creates a key through the API and returns the create response's record. */
-async function createKey(api: Api, name: string, extra: Record<string, unknown> = {}): Promise<ApiKey> {
-    const res = await api.send('POST', KEYS, { name, ...extra });
+type Who = { user: string; pass: string };
+const ME: Who = { user: ENV.user, pass: ENV.pass };
+
+/**
+ * Creates a key for `who` through the API, as the UI does: the POST answers
+ * empty and the record, with its key, comes in the websocket push of the add.
+ */
+async function createKey(browser: Browser, who: Who, name: string, extra: Record<string, unknown> = {}): Promise<ApiKey> {
+    const res = await createApiKey(browser, who.user, who.pass, { userId: who.user, name, ...extra });
     expect(res.status, `create key "${name}": ${res.text}`).toBe(200);
-    const rec = res.json?.list?.[0] as ApiKey | undefined;
-    expect(rec, `create key "${name}" returned no list[0]: ${res.text}`).toBeTruthy();
-    return rec!;
+    return res.record as ApiKey;
 }
 
 async function getKey(api: Api, keyId: string): Promise<ApiKey | undefined> {
@@ -83,8 +89,8 @@ test.describe('API keys: HTTPS API contract', () => {
         await safeCleanup(`API keys ${tag}*`, () => deleteKeysNamed(api, tag));
     });
 
-    test('1. create returns the raw key once; GET never returns key or hash', async ({ api }) => {
-        const rec = await createKey(api, `${tag}-1`);
+    test('1. create returns the raw key once; GET never returns key or hash', async ({ api, browser }) => {
+        const rec = await createKey(browser, ME, `${tag}-1`);
         expect(rec.key).toMatch(KEY_RE);
         expect(rec.keyId).toMatch(UUID_RE);
         expect(rec.secretHash ?? '').toBe('');
@@ -96,8 +102,8 @@ test.describe('API keys: HTTPS API contract', () => {
         expect(got!.secretHash ?? '').toBe('');
     });
 
-    test('2. a key authenticates like its owner; 2a last_used_at; 2b replicated', async ({ api }) => {
-        const rec = await createKey(api, `${tag}-2`);
+    test('2. a key authenticates like its owner; 2a last_used_at; 2b replicated', async ({ api, browser }) => {
+        const rec = await createKey(browser, ME, `${tag}-2`);
         // 2b: the key is written by the security service and used on the web
         // node right away; it must become usable there (replicated principal).
         await expect.poll(() => keyStatus(rec.key!), {
@@ -122,8 +128,8 @@ test.describe('API keys: HTTPS API contract', () => {
         }).toBeGreaterThan(0);
     });
 
-    test('3. bad keys get a bare 401; positional parsing', async ({ api }) => {
-        const rec = await createKey(api, `${tag}-3`);
+    test('3. bad keys get a bare 401; positional parsing', async ({ browser }) => {
+        const rec = await createKey(browser, ME, `${tag}-3`);
         const key = rec.key!;
         const secret = key.slice(41);
         const flipped = secret[0] === 'A' ? 'B' : 'A';
@@ -147,19 +153,19 @@ test.describe('API keys: HTTPS API contract', () => {
         // contains "_" or "-" (the base64url alphabet).
         const more = [rec];
         while (!more.some((r) => /[_-]/.test(r.key!.slice(41))) && more.length < 6) {
-            more.push(await createKey(api, `${tag}-3-${more.length}`));
+            more.push(await createKey(browser, ME, `${tag}-3-${more.length}`));
         }
         for (const r of more) {
             await expect.poll(() => keyStatus(r.key!), { timeout: REPLICATION_TIMEOUT }).toBe(200);
         }
     });
 
-    test('4. a key session cannot manage keys, but can list them', async ({ api }) => {
-        const rec = await createKey(api, `${tag}-4`);
+    test('4. a key session cannot manage keys, but can list them', async ({ browser }) => {
+        const rec = await createKey(browser, ME, `${tag}-4`);
         await expect.poll(() => keyStatus(rec.key!), { timeout: REPLICATION_TIMEOUT }).toBe(200);
         const k = await Api.fromBearer(rec.key!);
         try {
-            const post = await k.send('POST', KEYS, { name: `${tag}-4-minted` });
+            const post = await k.send('POST', KEYS, { userId: ENV.user, name: `${tag}-4-minted` });
             expect(post.status).toBe(400);
             expect(post.text).toContain('API-key session');
             const patch = await k.send('PATCH', KEYS, { keyId: rec.keyId, status: REVOKED });
@@ -177,21 +183,32 @@ test.describe('API keys: HTTPS API contract', () => {
         }
     });
 
-    test('5. expiry: past and beyond the maximum are refused, 0 gets 90 days', async ({ api }) => {
+    test('5. expiry: past and beyond the maximum are refused, 0 gets 90 days', async ({ api, browser }) => {
         const now = Math.floor(Date.now() / 1000);
-        expect((await api.send('POST', KEYS, { name: `${tag}-5a`, expiresAt: now - 60 })).status).toBe(400);
-        expect((await api.send('POST', KEYS, { name: `${tag}-5b`, expiresAt: now + 400 * DAY })).status).toBe(400);
-        const rec = await createKey(api, `${tag}-5c`, { expiresAt: 0 });
+        expect((await api.send('POST', KEYS, { userId: ENV.user, name: `${tag}-5a`, expiresAt: now - 60 })).status).toBe(400);
+        expect((await api.send('POST', KEYS, { userId: ENV.user, name: `${tag}-5b`, expiresAt: now + 400 * DAY })).status).toBe(400);
+        const rec = await createKey(browser, ME, `${tag}-5c`, { expiresAt: 0 });
         expect(Math.abs(Number(rec.expiresAt) - (Number(rec.createdAt) + 90 * DAY))).toBeLessThanOrEqual(60);
     });
 
     test('6. keys are issued only for yourself', async ({ api }) => {
         const res = await api.send('POST', KEYS, { name: `${tag}-6`, userId: ENV.chatPeerUser });
+        if (res.status === 200) {
+            // The key landed in the peer's account, which this user cannot see; remove it as the peer.
+            await safeCleanup(`${ENV.chatPeerUser}'s key ${tag}-6`, async () => {
+                const peer = await Api.login(ENV.chatPeerUser, ENV.chatPeerPass);
+                try {
+                    await deleteKeysNamed(peer, `${tag}-6`);
+                } finally {
+                    await peer.dispose();
+                }
+            });
+        }
         expect(res.status).toBe(400);
     });
 
-    test('7. another non-manager cannot see or revoke my key', async ({ api }) => {
-        const rec = await createKey(api, `${tag}-7`);
+    test('7. another non-manager cannot see or revoke my key', async ({ browser }) => {
+        const rec = await createKey(browser, ME, `${tag}-7`);
         const peer = await Api.login(ENV.chatPeerUser, ENV.chatPeerPass);
         try {
             const seen = await peer.send('GET', KEYS, keyQuery(rec.keyId));
@@ -205,26 +222,78 @@ test.describe('API keys: HTTPS API contract', () => {
         await expect.poll(() => keyStatus(rec.key!), { timeout: REPLICATION_TIMEOUT }).toBe(200);
     });
 
+    /**
+     * operator2 registers, operator creates `name`, then operator2 creates
+     * `marker` and waits for its push: once that has arrived, operator's
+     * earlier key must not be among the pushes operator2 got.
+     */
+    async function expectNoForeignPush(browser: Browser, name: string, marker: string,
+        register: (peer: ApiKeyListener) => Promise<void>) {
+        const peer = await listenForApiKeys(browser, ENV.chatPeerUser, ENV.chatPeerPass);
+        try {
+            await register(peer);
+            const rec = await createKey(browser, ME, name);
+            const post = await peer.api.send('POST', KEYS, { userId: ENV.chatPeerUser, name: marker });
+            expect(post.status, `create operator2's key: ${post.text}`).toBe(200);
+            await peer.waitForAdd(ENV.chatPeerUser, marker);
+            // Compare ids only, so a failure never prints a raw key.
+            const foreign = (await peer.pushes()).filter((p) => p.record?.keyId === rec.keyId).length;
+            expect(foreign, 'operator2 was pushed operator\'s new key').toBe(0);
+        } finally {
+            await safeCleanup(`${ENV.chatPeerUser}'s key ${marker}`, () => deleteKeysNamed(peer.api, marker));
+            await peer.close();
+        }
+    }
+
+    test('7a. a query registered by GET gets no push of another user\'s key', async ({ browser }) => {
+        await expectNoForeignPush(browser, `${tag}-7a`, `${tag}-7a-peer`, async (peer) => {
+            // No WHERE clause, like the API Keys list's query.
+            await peer.register('GET', OWN_KEYS.text, 'e2e-apikey-list');
+        });
+    });
+
+    test('7b. a DELETE cannot register for pushes of another user\'s key', async ({ browser }) => {
+        await expectNoForeignPush(browser, `${tag}-7b`, `${tag}-7b-peer`, async (peer) => {
+            // Matches only the key operator is about to create, so it deletes nothing.
+            await peer.register('DELETE', `select * from L8ApiKey where name='${tag}-7b'`, 'e2e-apikey-delete');
+            await peer.register('GET', `select * from L8ApiKey where name='${tag}-7b-peer'`, 'e2e-apikey-marker');
+        });
+    });
+
+    test('7c. another non-manager cannot delete my key', async ({ api, browser }) => {
+        const rec = await createKey(browser, ME, `${tag}-7c`);
+        await expect.poll(() => keyStatus(rec.key!), { timeout: REPLICATION_TIMEOUT }).toBe(200);
+        const peer = await Api.login(ENV.chatPeerUser, ENV.chatPeerPass);
+        try {
+            // The delete matches no key operator2 may see, so it removes nothing.
+            await peer.send('DELETE', KEYS, keyQuery(rec.keyId));
+        } finally {
+            await peer.dispose();
+        }
+        expect(await getKey(api, rec.keyId), 'operator2 deleted operator\'s key').toBeTruthy();
+        expect(await keyStatus(rec.key!)).toBe(200);
+    });
+
     test('8. a view-only account cannot create keys', async () => {
         const viewer = await Api.login(ENV.readOnlyUser, ENV.readOnlyPass);
         try {
-            const res = await viewer.send('POST', KEYS, { name: `${tag}-8` });
+            const res = await viewer.send('POST', KEYS, { userId: ENV.readOnlyUser, name: `${tag}-8` });
             expect(res.status, `viewer created a key: ${res.text}`).not.toBe(200);
         } finally {
             await viewer.dispose();
         }
     });
 
-    test('9. revoke stops the key; revoked cannot be re-activated', async ({ api }) => {
-        const rec = await createKey(api, `${tag}-9`);
+    test('9. revoke stops the key; revoked cannot be re-activated', async ({ api, browser }) => {
+        const rec = await createKey(browser, ME, `${tag}-9`);
         await expect.poll(() => keyStatus(rec.key!), { timeout: REPLICATION_TIMEOUT }).toBe(200);
         expect((await api.send('PATCH', KEYS, { keyId: rec.keyId, status: REVOKED })).status).toBe(200);
         await expect.poll(() => keyStatus(rec.key!), { timeout: REPLICATION_TIMEOUT }).toBe(401);
         expect((await api.send('PATCH', KEYS, { keyId: rec.keyId, status: ACTIVE })).status).toBe(400);
     });
 
-    test('10. delete stops the key and removes it', async ({ api }) => {
-        const rec = await createKey(api, `${tag}-10`);
+    test('10. delete stops the key and removes it', async ({ api, browser }) => {
+        const rec = await createKey(browser, ME, `${tag}-10`);
         await expect.poll(() => keyStatus(rec.key!), { timeout: REPLICATION_TIMEOUT }).toBe(200);
         await deleteKey(api, rec.keyId);
         await expect.poll(() => keyStatus(rec.key!), { timeout: REPLICATION_TIMEOUT }).toBe(401);
@@ -253,8 +322,9 @@ test.describe('API keys: admin-backed (test image)', () => {
     });
     test.afterEach(async () => {
         await safeCleanup(`keys of ${userId}`, async () => {
-            const res = await admin.send('GET', KEYS, { text: `select * from L8ApiKey where userId='${userId}'` });
-            for (const k of (res.json?.list || []) as ApiKey[]) await deleteKey(admin, k.keyId);
+            // Admin cannot list another user's keys, so delete them by owner.
+            const res = await admin.send('DELETE', KEYS, { text: `select * from L8ApiKey where userId='${userId}'` });
+            if (res.status !== 200) throw new Error(`DELETE keys of ${userId}: HTTP ${res.status} ${res.text}`);
         });
         await safeCleanup(`user ${userId}`, async () => {
             await admin.send('DELETE', USERS, { text: `select * from L8User where userId='${userId}'` });
@@ -264,6 +334,7 @@ test.describe('API keys: admin-backed (test image)', () => {
     async function owner(): Promise<Api> {
         return Api.login(userId, password);
     }
+    const OWNER = (): Who => ({ user: userId, pass: password });
 
     async function getUser(): Promise<Record<string, unknown>> {
         const res = await admin.send('GET', USERS, { text: `select * from L8User where userId='${userId}'` });
@@ -271,31 +342,32 @@ test.describe('API keys: admin-backed (test image)', () => {
         return res.json.list[0];
     }
 
-    test('10a. the key manager sees every key (no hash), revokes it, but cannot issue for others', async ({ api }) => {
-        const rec = await createKey(api, `${tag}-a`);
-        const seen = await getKey(admin, rec.keyId);
-        expect(seen, 'admin (no apikey-own rule) cannot see operator\'s key').toBeTruthy();
-        expect(seen!.secretHash ?? '', 'apikey-hash must apply to admin too').toBe('');
-        expect((await admin.send('PATCH', KEYS, { keyId: rec.keyId, status: REVOKED })).status).toBe(200);
-        await expect.poll(() => keyStatus(rec.key!), { timeout: REPLICATION_TIMEOUT }).toBe(401);
+    test('10a. the key manager lists only its own keys, revokes and deletes others by id, but cannot issue for others', async ({ api, browser }) => {
+        const rec = await createKey(browser, ME, `${tag}-a`);
+        try {
+            expect(await getKey(admin, rec.keyId), 'admin can list operator\'s key').toBeUndefined();
+            expect((await admin.send('PATCH', KEYS, { keyId: rec.keyId, status: REVOKED })).status).toBe(200);
+            await expect.poll(() => keyStatus(rec.key!), { timeout: REPLICATION_TIMEOUT }).toBe(401);
+            // Same query text as the GET above: the delete must not reuse the
+            // GET's own-keys query, which the cache keeps by its hash.
+            expect(await getKey(admin, rec.keyId)).toBeUndefined();
+            await deleteKey(admin, rec.keyId);
+            await expect.poll(() => getKey(api, rec.keyId), { timeout: REPLICATION_TIMEOUT }).toBeUndefined();
+        } finally {
+            await safeCleanup(`key ${rec.keyId}`, () => deleteKey(api, rec.keyId));
+        }
         expect((await admin.send('POST', KEYS, { name: `${tag}-a2`, userId })).status).toBe(400);
-        await safeCleanup(`key ${rec.keyId}`, () => deleteKey(api, rec.keyId));
     });
 
-    test('10b. a password change keeps the keys (Decision B)', async () => {
-        const o = await owner();
-        try {
-            const rec = await createKey(o, `${tag}-b`);
-            await expect.poll(() => keyStatus(rec.key!), { timeout: REPLICATION_TIMEOUT }).toBe(200);
-            // The operator role denies writes on L8User, so the change goes
-            // through admin with the current password as proof (the same
-            // contract as l8security-change-password.js).
-            const res = await admin.send('PATCH', USERS, { userId, password: { hash: password }, newPassword: 'Thrw-Away2!' });
-            expect(res.status, `password change: ${res.text}`).toBe(200);
-            expect(await keyStatus(rec.key!)).toBe(200);
-        } finally {
-            await o.dispose();
-        }
+    test('10b. a password change keeps the keys (Decision B)', async ({ browser }) => {
+        const rec = await createKey(browser, OWNER(), `${tag}-b`);
+        await expect.poll(() => keyStatus(rec.key!), { timeout: REPLICATION_TIMEOUT }).toBe(200);
+        // The operator role denies writes on L8User, so the change goes
+        // through admin with the current password as proof (the same
+        // contract as l8security-change-password.js).
+        const res = await admin.send('PATCH', USERS, { userId, password: { hash: password }, newPassword: 'Thrw-Away2!' });
+        expect(res.status, `password change: ${res.text}`).toBe(200);
+        expect(await keyStatus(rec.key!)).toBe(200);
     });
 
     test('10c. a password reset keeps the keys (Decision B)', async () => {
@@ -305,10 +377,8 @@ test.describe('API keys: admin-backed (test image)', () => {
         expect(resetToken, 'no way to obtain a reset token from the suite').not.toBeNull();
     });
 
-    test('10d. a suspended or locked-out owner stops the key (Decision K)', async () => {
-        const o = await owner();
-        const rec = await createKey(o, `${tag}-d`);
-        await o.dispose();
+    test('10d. a suspended or locked-out owner stops the key (Decision K)', async ({ browser }) => {
+        const rec = await createKey(browser, OWNER(), `${tag}-d`);
         await expect.poll(() => keyStatus(rec.key!), { timeout: REPLICATION_TIMEOUT }).toBe(200);
 
         expect((await admin.send('PATCH', USERS, { userId, accountStatus: 4 })).status).toBe(200);
@@ -327,10 +397,8 @@ test.describe('API keys: admin-backed (test image)', () => {
 
     // A user delete is an L8Query delete with no per-record callback (the delete
     // contract), so the key records stay; a key manager deletes them (plan R1).
-    test('10e. deleting the owner stops the keys', async () => {
-        const o = await owner();
-        const rec = await createKey(o, `${tag}-e`);
-        await o.dispose();
+    test('10e. deleting the owner stops the keys', async ({ browser }) => {
+        const rec = await createKey(browser, OWNER(), `${tag}-e`);
         await expect.poll(() => keyStatus(rec.key!), { timeout: REPLICATION_TIMEOUT }).toBe(200);
 
         const del = await admin.send('DELETE', USERS, { text: `select * from L8User where userId='${userId}'` });
@@ -341,10 +409,8 @@ test.describe('API keys: admin-backed (test image)', () => {
         expect(cleanup.status, `delete the leftover key: ${cleanup.text}`).toBe(200);
     });
 
-    test('10f. a role change follows the owner (Decision A)', async () => {
-        const o = await owner();
-        const rec = await createKey(o, `${tag}-f`);
-        await o.dispose();
+    test('10f. a role change follows the owner (Decision A)', async ({ browser }) => {
+        const rec = await createKey(browser, OWNER(), `${tag}-f`);
         await expect.poll(() => keyStatus(rec.key!), { timeout: REPLICATION_TIMEOUT }).toBe(200);
         const canPost = async () => {
             const k = await Api.fromBearer(rec.key!);
@@ -363,15 +429,15 @@ test.describe('API keys: admin-backed (test image)', () => {
         await expect.poll(canPost, { timeout: REPLICATION_TIMEOUT, message: 'the key did not get the role back' }).toBe(true);
     });
 
-    test('10g. the per-user active-key cap (Decision L)', async () => {
+    test('10g. the per-user active-key cap (Decision L)', async ({ browser }) => {
         const o = await owner();
         try {
             const made: ApiKey[] = [];
-            for (let i = 0; i < 10; i++) made.push(await createKey(o, `${tag}-g${i}`));
-            const over = await o.send('POST', KEYS, { name: `${tag}-g10` });
+            for (let i = 0; i < 10; i++) made.push(await createKey(browser, OWNER(), `${tag}-g${i}`));
+            const over = await o.send('POST', KEYS, { userId, name: `${tag}-g10` });
             expect(over.status, 'the 11th active key was accepted').toBe(400);
             expect((await o.send('PATCH', KEYS, { keyId: made[0].keyId, status: REVOKED })).status).toBe(200);
-            await createKey(o, `${tag}-g11`);
+            await createKey(browser, OWNER(), `${tag}-g11`);
         } finally {
             await o.dispose();
         }

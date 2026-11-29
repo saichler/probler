@@ -9,6 +9,8 @@ Layer 8 Ecosystem is licensed under the Apache License, Version 2.0.
 import { Page } from '@playwright/test';
 import { test, expect, assertNoPageErrors } from '../../fixtures/test';
 import { Api, safeCleanup } from '../../fixtures/api';
+import { createApiKey } from '../../fixtures/apikeys';
+import { ENV } from '../../fixtures/env';
 import { runTag } from '../../fixtures/formdata';
 import { MobileNav, MobileTable } from '../../pages/MobileNav';
 
@@ -79,7 +81,7 @@ test.describe('API keys (mobile)', () => {
 
     test('1. list shows a seeded key as Active', async ({ mobile, api, consoleErrors }) => {
         const name = `${tag}-1`;
-        const res = await api.send('POST', KEYS, { name });
+        const res = await api.send('POST', KEYS, { userId: ENV.user, name });
         expect(res.status, res.text).toBe(200);
         const table = await openApiKeys(mobile);
         await filterByName(mobile, table, name);
@@ -115,11 +117,12 @@ test.describe('API keys (mobile)', () => {
         assertNoPageErrors(consoleErrors);
     });
 
-    test('3-6. detail has no secret; edit, revoke and delete', async ({ mobile, api, consoleErrors }) => {
+    test('3-6. detail has no secret; edit, revoke and delete', async ({ mobile, api, browser, consoleErrors }) => {
         const name = `${tag}-3`;
-        const created = await api.send('POST', KEYS, { name });
+        // As the UI does: the POST answers empty, the key comes in the websocket push of the add.
+        const created = await createApiKey(browser, ENV.user, ENV.pass, { userId: ENV.user, name });
         expect(created.status, created.text).toBe(200);
-        const key = created.json.list[0].key as string;
+        const key = created.record!.key as string;
         const table = await openApiKeys(mobile);
         await filterByName(mobile, table, name);
 
