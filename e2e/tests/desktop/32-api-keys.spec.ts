@@ -3,7 +3,7 @@
 Layer 8 Ecosystem is licensed under the Apache License, Version 2.0.
 */
 // API keys (l8secure ApiKeys service, area 71) end to end: the HTTPS API
-// contract, the admin-backed cases (key manager, owner lifecycle, role change,
+// contract, the admin-backed cases (admin and others' keys, owner lifecycle, role change,
 // per-user cap), and the desktop UI (System > Security > API Keys).
 //
 // Every key name carries a run tag; keys and throwaway users are removed in
@@ -42,6 +42,7 @@ const OWN_KEYS = { text: 'select * from L8ApiKey limit 50 page 0' };
 
 type Who = { user: string; pass: string };
 const ME: Who = { user: ENV.user, pass: ENV.pass };
+const PEER: Who = { user: ENV.chatPeerUser, pass: ENV.chatPeerPass };
 
 /**
  * Creates a key for `who` through the API, as the UI does: the POST answers
@@ -72,6 +73,22 @@ async function keyStatus(key: string): Promise<number> {
 async function deleteKey(api: Api, keyId: string): Promise<void> {
     const res = await api.send('DELETE', KEYS, keyQuery(keyId));
     if (res.status !== 200) throw new Error(`DELETE key ${keyId}: HTTP ${res.status} ${res.text}`);
+}
+
+/**
+ * `api` (logged in as `user`) does not own the key `keyId`: it can neither
+ * revoke nor delete it, even when the PATCH claims to be the owner's.
+ */
+async function expectNotOwner(api: Api, keyId: string, user: string): Promise<void> {
+    const attempts = [
+        await api.send('PATCH', KEYS, { keyId, status: REVOKED }),
+        await api.send('PATCH', KEYS, { keyId, status: REVOKED, userId: user }),
+        await api.send('DELETE', KEYS, keyQuery(keyId))
+    ];
+    for (const res of attempts) {
+        expect(res.status, `${user} changed another user's key: ${res.text}`).toBe(400);
+        expect(res.text).toContain('can only be managed by its owner');
+    }
 }
 
 /** Removes every key of `api`'s user whose name starts with `prefix`. */
@@ -160,24 +177,23 @@ test.describe('API keys: HTTPS API contract', () => {
         }
     });
 
-    test('4. a key session cannot manage keys, but can list them', async ({ browser }) => {
+    test('4. a key session can list and manage its owner\'s keys', async ({ browser }) => {
         const rec = await createKey(browser, ME, `${tag}-4`);
+        const other = await createKey(browser, ME, `${tag}-4-other`);
         await expect.poll(() => keyStatus(rec.key!), { timeout: REPLICATION_TIMEOUT }).toBe(200);
+        await expect.poll(() => keyStatus(other.key!), { timeout: REPLICATION_TIMEOUT }).toBe(200);
         const k = await Api.fromBearer(rec.key!);
         try {
-            const post = await k.send('POST', KEYS, { userId: ENV.user, name: `${tag}-4-minted` });
-            expect(post.status).toBe(400);
-            expect(post.text).toContain('API-key session');
-            const patch = await k.send('PATCH', KEYS, { keyId: rec.keyId, status: REVOKED });
-            expect(patch.status).toBe(400);
-            expect(patch.text).toContain('API-key session');
-            const del = await k.send('DELETE', KEYS, keyQuery(rec.keyId));
-            expect(del.status).toBe(400);
-            expect(del.text).toContain('API-key session');
-
             const list = await k.send('GET', KEYS, OWN_KEYS);
             expect(list.status).toBe(200);
             expect((list.json?.list || []).map((x: ApiKey) => x.keyId)).toContain(rec.keyId);
+
+            const post = await k.send('POST', KEYS, { userId: ENV.user, name: `${tag}-4-minted` });
+            expect(post.status, `create with a key: ${post.text}`).toBe(200);
+            const patch = await k.send('PATCH', KEYS, { keyId: other.keyId, status: REVOKED });
+            expect(patch.status, `revoke with a key: ${patch.text}`).toBe(200);
+            await expect.poll(() => keyStatus(other.key!), { timeout: REPLICATION_TIMEOUT }).toBe(401);
+            await deleteKey(k, other.keyId);
         } finally {
             await k.dispose();
         }
@@ -207,15 +223,14 @@ test.describe('API keys: HTTPS API contract', () => {
         expect(res.status).toBe(400);
     });
 
-    test('7. another non-manager cannot see or revoke my key', async ({ browser }) => {
+    test('7. another user cannot see, revoke or delete my key', async ({ browser }) => {
         const rec = await createKey(browser, ME, `${tag}-7`);
         const peer = await Api.login(ENV.chatPeerUser, ENV.chatPeerPass);
         try {
             const seen = await peer.send('GET', KEYS, keyQuery(rec.keyId));
             expect(seen.status).toBe(200);
             expect(seen.json?.list || [], 'operator2 can see operator\'s key').toEqual([]);
-            const revoke = await peer.send('PATCH', KEYS, { keyId: rec.keyId, status: REVOKED });
-            expect(revoke.status).toBe(400);
+            await expectNotOwner(peer, rec.keyId, ENV.chatPeerUser);
         } finally {
             await peer.dispose();
         }
@@ -260,18 +275,21 @@ test.describe('API keys: HTTPS API contract', () => {
         });
     });
 
-    test('7c. another non-manager cannot delete my key', async ({ api, browser }) => {
-        const rec = await createKey(browser, ME, `${tag}-7c`);
-        await expect.poll(() => keyStatus(rec.key!), { timeout: REPLICATION_TIMEOUT }).toBe(200);
-        const peer = await Api.login(ENV.chatPeerUser, ENV.chatPeerPass);
+    test('7c. a delete that also matches another user\'s key deletes nothing', async ({ api, browser }) => {
+        const name = `${tag}-7c`;
+        const rec = await createKey(browser, ME, name);
+        const own = await createKey(browser, PEER, name);
+        const peer = await Api.login(PEER.user, PEER.pass);
         try {
-            // The delete matches no key operator2 may see, so it removes nothing.
-            await peer.send('DELETE', KEYS, keyQuery(rec.keyId));
+            const res = await peer.send('DELETE', KEYS, { text: `select * from L8ApiKey where name='${name}'` });
+            expect(res.status, `operator2 deleted by name: ${res.text}`).toBe(400);
+            expect(res.text).toContain('can only be managed by its owner');
+            expect(await getKey(peer, own.keyId), 'operator2\'s own key was deleted').toBeTruthy();
+            expect(await getKey(api, rec.keyId), 'operator2 deleted operator\'s key').toBeTruthy();
         } finally {
+            await safeCleanup(`${PEER.user}'s key ${name}`, () => deleteKey(peer, own.keyId));
             await peer.dispose();
         }
-        expect(await getKey(api, rec.keyId), 'operator2 deleted operator\'s key').toBeTruthy();
-        expect(await keyStatus(rec.key!)).toBe(200);
     });
 
     test('8. a view-only account cannot create keys', async () => {
@@ -305,7 +323,7 @@ test.describe('API keys: admin-backed (test image)', () => {
     let admin: Api;
     let tag: string;
     let userId: string;
-    const password = 'Thrw-Away1!';
+    let password: string;
 
     test.beforeAll(async () => {
         admin = await Api.login(ENV.adminUser, ENV.adminPass);
@@ -315,22 +333,31 @@ test.describe('API keys: admin-backed (test image)', () => {
     test.beforeEach(async () => {
         tag = `${runTag()}-akey`;
         userId = `${tag}-user`.toLowerCase();
-        const res = await admin.send('POST', USERS, {
-            userId, fullName: `E2E ${tag}`, password: { hash: password }, roles: { operator: true }
-        });
-        expect(res.status, `create throwaway user: ${res.text}`).toBe(200);
+        password = 'Thrw-Away1!';
+        await createUser();
     });
     test.afterEach(async () => {
         await safeCleanup(`keys of ${userId}`, async () => {
-            // Admin cannot list another user's keys, so delete them by owner.
-            const res = await admin.send('DELETE', KEYS, { text: `select * from L8ApiKey where userId='${userId}'` });
-            if (res.status !== 200) throw new Error(`DELETE keys of ${userId}: HTTP ${res.status} ${res.text}`);
+            // Only the owner can delete its keys, so this runs before the user is deleted.
+            const o = await owner();
+            try {
+                const res = await o.send('DELETE', KEYS, { text: `select * from L8ApiKey where userId='${userId}'` });
+                if (res.status !== 200) throw new Error(`DELETE keys of ${userId}: HTTP ${res.status} ${res.text}`);
+            } finally {
+                await o.dispose();
+            }
         });
         await safeCleanup(`user ${userId}`, async () => {
             await admin.send('DELETE', USERS, { text: `select * from L8User where userId='${userId}'` });
         });
     });
 
+    async function createUser(): Promise<void> {
+        const res = await admin.send('POST', USERS, {
+            userId, fullName: `E2E ${tag}`, password: { hash: password }, roles: { operator: true }
+        });
+        expect(res.status, `create throwaway user: ${res.text}`).toBe(200);
+    }
     async function owner(): Promise<Api> {
         return Api.login(userId, password);
     }
@@ -342,17 +369,14 @@ test.describe('API keys: admin-backed (test image)', () => {
         return res.json.list[0];
     }
 
-    test('10a. the key manager lists only its own keys, revokes and deletes others by id, but cannot issue for others', async ({ api, browser }) => {
+    test('10a. admin cannot list, revoke, delete or issue keys for another user', async ({ api, browser }) => {
         const rec = await createKey(browser, ME, `${tag}-a`);
         try {
+            await expect.poll(() => keyStatus(rec.key!), { timeout: REPLICATION_TIMEOUT }).toBe(200);
             expect(await getKey(admin, rec.keyId), 'admin can list operator\'s key').toBeUndefined();
-            expect((await admin.send('PATCH', KEYS, { keyId: rec.keyId, status: REVOKED })).status).toBe(200);
-            await expect.poll(() => keyStatus(rec.key!), { timeout: REPLICATION_TIMEOUT }).toBe(401);
-            // Same query text as the GET above: the delete must not reuse the
-            // GET's own-keys query, which the cache keeps by its hash.
-            expect(await getKey(admin, rec.keyId)).toBeUndefined();
-            await deleteKey(admin, rec.keyId);
-            await expect.poll(() => getKey(api, rec.keyId), { timeout: REPLICATION_TIMEOUT }).toBeUndefined();
+            await expectNotOwner(admin, rec.keyId, ENV.adminUser);
+            expect(await getKey(api, rec.keyId), 'admin deleted operator\'s key').toBeTruthy();
+            expect(await keyStatus(rec.key!)).toBe(200);
         } finally {
             await safeCleanup(`key ${rec.keyId}`, () => deleteKey(api, rec.keyId));
         }
@@ -365,8 +389,10 @@ test.describe('API keys: admin-backed (test image)', () => {
         // The operator role denies writes on L8User, so the change goes
         // through admin with the current password as proof (the same
         // contract as l8security-change-password.js).
-        const res = await admin.send('PATCH', USERS, { userId, password: { hash: password }, newPassword: 'Thrw-Away2!' });
+        const newPassword = 'Thrw-Away2!';
+        const res = await admin.send('PATCH', USERS, { userId, password: { hash: password }, newPassword });
         expect(res.status, `password change: ${res.text}`).toBe(200);
+        password = newPassword; // the cleanup logs in as the owner
         expect(await keyStatus(rec.key!)).toBe(200);
     });
 
@@ -396,7 +422,8 @@ test.describe('API keys: admin-backed (test image)', () => {
     });
 
     // A user delete is an L8Query delete with no per-record callback (the delete
-    // contract), so the key records stay; a key manager deletes them (plan R1).
+    // contract), so the key records stay (plan R1), and nobody else can delete
+    // them (plan R5). The user is created again so afterEach can, as the owner.
     test('10e. deleting the owner stops the keys', async ({ browser }) => {
         const rec = await createKey(browser, OWNER(), `${tag}-e`);
         await expect.poll(() => keyStatus(rec.key!), { timeout: REPLICATION_TIMEOUT }).toBe(200);
@@ -405,8 +432,11 @@ test.describe('API keys: admin-backed (test image)', () => {
         expect(del.status, `delete user: ${del.text}`).toBe(200);
         await expect.poll(() => keyStatus(rec.key!), { timeout: REPLICATION_TIMEOUT }).toBe(401);
 
-        const cleanup = await admin.send('DELETE', KEYS, keyQuery(rec.keyId));
-        expect(cleanup.status, `delete the leftover key: ${cleanup.text}`).toBe(200);
+        try {
+            await expectNotOwner(admin, rec.keyId, ENV.adminUser);
+        } finally {
+            await createUser();
+        }
     });
 
     test('10f. a role change follows the owner (Decision A)', async ({ browser }) => {
