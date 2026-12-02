@@ -13,48 +13,45 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// probler-chat-orm: the chat persistence services (l8ai, area 81) on this
-// pod's own postgres database, the system config's ChatStoreConfig.
+// probler-chat-orm: the chat persistence services (l8ai) of one chat-orm
+// replica, on this pod's own postgres database <ChatStoreConfig.Name>_<NN>.
+// Conversations, groups and statuses are saved on every replica (area 81);
+// messages only on this replica, in ChatMsgDb area <NN>, which the chat replica
+// with the same number uses.
 package main
 
 import (
 	"fmt"
-	"os/exec"
-	"time"
+	"os"
 
+	aicommon "github.com/saichler/l8ai/go/ai/common"
 	"github.com/saichler/l8ai/go/ai/orm"
+	"github.com/saichler/l8bus/go/overlay/health"
 	"github.com/saichler/l8bus/go/overlay/vnic"
 	"github.com/saichler/l8types/go/ifs"
 	"github.com/saichler/probler/go/prob/common"
 )
 
 func main() {
-	res := common.CreateResources("chat-orm")
+	// The replica number comes from the pod's hostname. Without it, the pod
+	// stops before it joins the vnet or starts Postgres.
+	replica, err := aicommon.HostReplica()
+	if err != nil {
+		fmt.Println("probler-chat-orm cannot start: " + err.Error())
+		os.Exit(1)
+	}
+	res := common.CreateResources(aicommon.ReplicaAlias("chat-orm", replica))
+	if err = health.SetReplicaFromHostname(res); err != nil {
+		fmt.Println("probler-chat-orm cannot start: " + err.Error())
+		os.Exit(1)
+	}
 	ifs.SetNetworkMode(ifs.NETWORK_K8s)
 	nic := vnic.NewVirtualNetworkInterface(res, nil)
 	nic.Start()
 	nic.WaitForConnection()
 
-	chatStore := nic.Resources().SysConfig().ChatStoreConfig
-	if chatStore == nil || chatStore.Name == "" {
-		panic("the system config has no ChatStoreConfig")
-	}
-	startDb(chatStore.Type, chatStore.Name, nic)
-	orm.ActivateOrm(chatStore.Type, chatStore.Name, nic)
+	orm.StartReplica(nic)
 
 	res.Logger().Info("chat orm activated")
 	common.WaitForSignal(res)
-}
-
-func startDb(creds, dbname string, nic ifs.IVNic) {
-	_, user, pass, port, err := nic.Resources().Security().Credential(creds, dbname, nic.Resources())
-	if err != nil {
-		panic(creds + " " + dbname + " " + err.Error())
-	}
-	out, err := exec.Command("nohup", "/start-postgres.sh", dbname, user, pass, port).Output()
-	if err != nil {
-		panic(err)
-	}
-	fmt.Println(string(out))
-	time.Sleep(time.Second * 5)
 }

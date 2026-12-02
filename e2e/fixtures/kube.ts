@@ -3,13 +3,13 @@
 Layer 8 Ecosystem is licensed under the Apache License, Version 2.0.
 */
 // The KIND cluster, for the stack specs: pod events (restart, crash, loss) on
-// the deployed images, and read-only checks of what chat-orm stored.
+// the deployed images. What chat-orm stored is read through the web API
+// (chatstore.ts), never from the database.
 
 import { execFileSync } from 'child_process';
 import { expect } from '@playwright/test';
 
 const NODE = 'probler-control-plane';
-const ORM = ['exec', '-i', 'probler-chat-orm-0', '-c', 'probler-chat-orm', '--'];
 
 function run(cmd: string, args: string[], input?: string): string {
     return execFileSync(cmd, args, { encoding: 'utf8', input, timeout: 300_000, maxBuffer: 64 << 20 }).trim();
@@ -17,30 +17,6 @@ function run(cmd: string, args: string[], input?: string): string {
 
 export function kubectl(args: string[], input?: string): string {
     return run('kubectl', ['--context', 'kind-probler', '-n', 'probler', ...args], input);
-}
-
-/** Runs a read-only query on the chat database; returns the rows, columns split by "|". */
-export function sql(query: string): string[][] {
-    const out = kubectl([...ORM, 'su', 'postgres', '-c', 'psql -d problerchat -qAt -v ON_ERROR_STOP=1'],
-        `set default_transaction_read_only=on;\n${query};\n`);
-    return out === '' ? [] : out.split('\n').map((line) => line.split('|'));
-}
-
-/** The stored members of a conversation: user -> saved read position. */
-export function storedMembers(conversationId: string): Record<string, number> {
-    const rows = sql(`select userid, coalesce(lastreadseq,0) from chatmember where parentkey like '%${uuid(conversationId)}%'`);
-    expect(new Set(rows.map((r) => r[0])).size, 'a member is stored twice').toBe(rows.length);
-    return Object.fromEntries(rows.map(([user, seq]) => [user, Number(seq)]));
-}
-
-export function storedLastSeq(conversationId: string): number {
-    const rows = sql(`select coalesce(lastseq,0) from chatconversation where conversationid='${uuid(conversationId)}'`);
-    return rows.length ? Number(rows[0][0]) : -1;
-}
-
-function uuid(id: string): string {
-    expect(id).toMatch(/^[0-9a-f-]{36}$/);
-    return id;
 }
 
 interface Pod { metadata: { uid: string }; status: { containerStatuses?: { ready: boolean; restartCount: number; containerID: string }[] } }

@@ -407,7 +407,9 @@ spec:
 
 ---
 
-# probler-chat-orm: chat persistence (l8ai, area 81) with its own postgres (chatdb)
+# probler-chat-orm: chat persistence (l8ai), one postgres database per replica.
+# Same replica count as probler-chat: chat replica N saves its messages on
+# chat-orm replica N (ChatMsgDb area N); everything else is on every replica.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -417,7 +419,7 @@ metadata:
     app: probler-chat-orm
 spec:
   serviceName: probler-chat-orm
-  replicas: 1
+  replicas: 3
   selector:
     matchLabels:
       app: probler-chat-orm
