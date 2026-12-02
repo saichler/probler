@@ -177,8 +177,9 @@ test('chat and chat-orm stop at startup when the pod name has no replica number'
         const { log, exitCode } = await startWithoutReplica(statefulSet);
         expect(exitCode, `${program} did not fail`).not.toBe(0);
         // The only output is the error: it stopped before it joined the vnet,
-        // and chat-orm before it started Postgres.
-        const lines = log.split('\n').filter((l) => l.trim() !== '');
+        // and chat-orm before it started Postgres. The ANTHROPIC_API_KEY warning
+        // is printed when the program loads, before main runs.
+        const lines = log.split('\n').filter((l) => l.trim() !== '' && !l.includes('ANTHROPIC_API_KEY'));
         expect(lines, `${program} did more than stop`).toHaveLength(1);
         expect(lines[0]).toContain(`${program} cannot start:`);
         expect(lines[0]).toContain('replica number');

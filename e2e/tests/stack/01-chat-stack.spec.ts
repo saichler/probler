@@ -164,8 +164,11 @@ test('messages sent right after a conversation is created are saved with its lat
         const id = randomUUID();
         await api.post(CONV, { conversationId: id, peerKind: 1, peerKey: users.join('|'), title: unique('at once') });
         // Messages before, during and after the first save (a PUT): later ones are saved by PATCH.
+        // Sent until the first save shows, which takes about one write-behind flush;
+        // bounded by time, because a message and a read take only a few milliseconds.
         let sent = 0;
-        while (sent < 100 && await storedLastSeq(api, id) < 0) {
+        const until = Date.now() + SAVE.timeout;
+        while (Date.now() < until && await storedLastSeq(api, id) < 0) {
             sent++;
             expect(await deliver(api, id, `m${sent}`)).toBe(sent);
         }
