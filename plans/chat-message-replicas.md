@@ -1,7 +1,8 @@
 # Chat messages per chat-orm replica
 
 **Status: phases 0-5 are done and pushed (l8common `46bc262`, l8ai `0d1efba` + `4e4b3a1`, probler `a91fd64` + `deeac62`).
-Change A (section 8) is approved and implemented.**
+Change A (section 8) is approved and implemented; its l8orm fix (section 8, "Fix A1") is pushed (l8types `90fc5d0`,
+l8orm `6a2ed44`).**
 
 **Decisions:**
 - **`ChatMsgDb` is a regular transactional service again, and the service area is the replica number.** Its name stays
@@ -339,13 +340,14 @@ them took about 14 minutes more (about 7 on 2026-11-29, with one chat-orm). Conv
 `ChatOrmGroup` leader one batch at a time, and each batch waits for all 3 replicas. chat-orm used about 0.3 cores
 per pod meanwhile. **Decided:** give up the confirmed save on all 3 replicas for speed. Each sender multicasts, and
 each replica saves on its own (`ServiceManager.Handle` calls the handler directly when there is no transaction).
+**This needed Fix A1 below:** l8orm's `OrmService` ignored `SetTransactional(false)`.
 
 | Service in each chat-orm pod | Area | Group | Transactions | Saved on |
 |---|---|---|---|---|
 | `ChatCnvDb`, `ChatGrpDb`, `ChatStatDb` | 81 | **none** (`SetServiceGroup("")`, as `ChatMsgDb`) | **off** (`SetTransactional(false)`) | every replica that receives the multicast |
 | `ChatMsgDb` | the replica number | none | on, no change | only that replica |
 
-### Changes (l8ai only; l8orm, l8common, l8services and l8types do not change)
+### Changes (l8ai; plus Fix A1 in l8types and l8orm)
 | File | Change |
 |---|---|
 | `orm/ChatCnvDbService.go`, `ChatGrpDbService.go`, `ChatStatDbService.go` | `SetTransactional(false)` and `SetServiceGroup("")`, comments updated |
@@ -360,6 +362,25 @@ each replica saves on its own (`ServiceManager.Handle` calls the handler directl
 probler: only comments in `e2e/fixtures/chatstore.ts` and the specs ("the leader's copy" -> "one replica's copy"). The
 tests already poll until a save shows up, so they work with any replica. **A test can pass on one replica while another
 missed the save;** the tests do not compare replicas (limit 2).
+
+### Fix A1: l8orm ignored `SetTransactional(false)` (approved 2026-12-03)
+**Found at 7.5K (2026-12-03):** Change A made the backlog about 6 times longer (about 12 conversations/s, 88 minutes,
+against about 42/s and 14 minutes). `OrmService.TransactionConfig()` always returned the service, so the 3 area 81
+services stayed transactional. With `Multicast`, each of the 3 replicas started its own transaction for the same
+batch, so each batch was saved 3 times through the leader. The chat-orm profile showed `OrmService.Put` under
+`TransactionManager.commit`, and only these 3 services receive PUTs.
+
+**Fix (backward compatible):** the SLA's transactional flag defaults to false, and some `OrmService` SLAs never set it
+but rely on transactions (l8pollaris `TargetService`, l8orm `persist.Activate`). So transactions are turned off only on
+an explicit `SetTransactional(false)`:
+| Repo | Change |
+|---|---|
+| l8types `90fc5d0` | `ServiceLevelAgreement.TransactionalSet()`: true once `SetTransactional` was called (field + getter only) |
+| l8orm `6a2ed44` | `OrmService.TransactionConfig()` returns nil when `TransactionalSet() && !Transactional()`; otherwise unchanged |
+
+Every `OrmService` SLA in the `saichler` repos was checked: only the 3 Change A services call `SetTransactional(false)`.
+l8services dereferences `TransactionConfig()` without a nil check only inside transactions. **Still open:** without a
+transaction, `l8bus` `RX.notifyRawDataListener` handles each multicast batch inline, one at a time per pod.
 
 ### What changes in the known limits
 - **Limit 3 (backlog):** expected to be fixed, because batches no longer wait for each other or for all replicas.
