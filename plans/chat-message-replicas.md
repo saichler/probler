@@ -1,6 +1,7 @@
 # Chat messages per chat-orm replica
 
-**Status: ready for your approval. No code of this plan has been written.** Everything here comes from reading the code and from the 7.5K scale run. The design has not been tested.
+**Status: phases 0-5 are done and pushed (l8common `46bc262`, l8ai `0d1efba` + `4e4b3a1`, probler `a91fd64` + `deeac62`).
+Change A (section 8) is approved and implemented.**
 
 **Decisions:**
 - **`ChatMsgDb` is a regular transactional service again, and the service area is the replica number.** Its name stays
@@ -13,6 +14,10 @@
   would reach all 3 chat-orm pods and each would start its own transaction.
 - **For now, a conversation that moves to another chat pod loses its history** (limit 13). How and when to copy its
   messages is parked (section 5).
+- **Change A (2026-12-02, section 8): area 81 has no transactions and no group.** `ChatCnvDb`, `ChatGrpDb` and
+  `ChatStatDb` stop using transactions and `ChatOrmGroup`. Saves are multicast to every chat-orm replica, and reads go to
+  any one replica with `Request("")`. Rebalancing multicasts the released conversations and does not wait for a reply.
+  This replaces the area 81 parts of the decisions above, of section 1 and of design 9.
 
 ## 1. Goal
 
@@ -303,6 +308,8 @@ Limits 7 and 14 of the earlier version came from the service router and no longe
 | 19 | chat | A moved conversation loses its history, but still works for new messages (limit 13) | Desktop + mobile | Comments in 2; T3 |
 | 20 | chat | Copying messages when a conversation moves | Desktop + mobile | Parked (item 3) |
 | 21 | chat, chat-orm | A pod name without a number stops startup | Backend | 3; T12 |
+| 22 | chat-orm, chat, chat-users | Change A: area 81 without transactions or group; multicast saves, `Request("")` reads | Backend | 8 |
+| 23 | chat-orm | Change A: conversation backlog at 7.5K | Backend | 8, when asked |
 
 Limits 1, 4-6 and 8-12 are not fixed by this plan, so they have no phase.
 
@@ -324,3 +331,57 @@ Limits 1, 4-6 and 8-12 are not fixed by this plan, so they have no phase.
 | Maintainability | Files stay under 450 lines. No Go features newer than 1.16 |
 | Testing | KIND with official images and Playwright/API tests only. Tests never connect to the database; they use GETs on the web API. Go tests are updated so they build, but are not run locally |
 | No workarounds | A framework problem is reported and not worked around. Each replica is reached through its own service area with a regular transaction |
+
+## 8. Change A: no transactions in area 81
+
+**Why:** at 7.5K (2026-12-02) about 33K of the 90K conversations were still not saved when the run ended, and saving
+them took about 14 minutes more (about 7 on 2026-11-29, with one chat-orm). Conversation saves go through the
+`ChatOrmGroup` leader one batch at a time, and each batch waits for all 3 replicas. chat-orm used about 0.3 cores
+per pod meanwhile. **Decided:** give up the confirmed save on all 3 replicas for speed. Each sender multicasts, and
+each replica saves on its own (`ServiceManager.Handle` calls the handler directly when there is no transaction).
+
+| Service in each chat-orm pod | Area | Group | Transactions | Saved on |
+|---|---|---|---|---|
+| `ChatCnvDb`, `ChatGrpDb`, `ChatStatDb` | 81 | **none** (`SetServiceGroup("")`, as `ChatMsgDb`) | **off** (`SetTransactional(false)`) | every replica that receives the multicast |
+| `ChatMsgDb` | the replica number | none | on, no change | only that replica |
+
+### Changes (l8ai only; l8orm, l8common, l8services and l8types do not change)
+| File | Change |
+|---|---|
+| `orm/ChatCnvDbService.go`, `ChatGrpDbService.go`, `ChatStatDbService.go` | `SetTransactional(false)` and `SetServiceGroup("")`, comments updated |
+| `orm/activate.go`, `common/defaults.go` | Package comment updated; `ChatOrmGroup` removed (nothing else uses it) |
+| `chat/writebehind.go` | Conversation saves: the aggregator uses `ifs.Multicast` instead of `ifs.Leader` |
+| `chat/release.go` | The released conversations are sent with `Multicast`. If the send itself returns an error, the conversations stay, like today; otherwise they leave without a reply |
+| `users/groups.go`, `users/status.go` | `vnic.Leader` -> `vnic.Multicast` |
+| `common/leaderget.go` -> `common/ormget.go` | `LeaderGet` is replaced by `OrmGet(vnic, serviceName, query, timeout)`: `Request("", serviceName, 81, GET, ...)` + `ElementsOf`. `LeaderGet` had no other callers |
+| `chat/ormread.go`, `users/users.go` | Reads use `OrmGet` instead of `LeaderGet` |
+| `go/tests/` | Only what stops building, or expects the group, changes |
+
+probler: only comments in `e2e/fixtures/chatstore.ts` and the specs ("the leader's copy" -> "one replica's copy"). The
+tests already poll until a save shows up, so they work with any replica. **A test can pass on one replica while another
+missed the save;** the tests do not compare replicas (limit 2).
+
+### What changes in the known limits
+- **Limit 3 (backlog):** expected to be fixed, because batches no longer wait for each other or for all replicas.
+  **Not measured until a scale run is asked for.** The limit can move to each replica's own database writes.
+- **Limit 2 (replicas do not catch up) gets worse.** Before, chat only read the leader's copy, so a stale replica was
+  read only after it became the leader. **Now any read can go to any replica**, so a replica that missed a save is read
+  right away, at random:
+  - A reclaim after a restart may miss conversations, or see an old `ownerPod`.
+  - After rebalancing, a replica that missed the released conversations still has the old `ownerPod`; if the old pod
+    restarts and reads that replica, it reclaims them again (two owners).
+  - chat-users may load a group or status that is missing or old.
+  - A conversation loaded from a stale replica can have an old member list or `lastSeq`.
+- **Limit 4 changes:** there is no rollback any more. A replica that fails a save stays without it; the others keep it.
+- **New: a save to a replica that is down or restarting is lost for that replica**, with no error to the sender.
+- **New: after rebalancing, the new owner can load the header before the released one reaches the replica it reads.**
+  It then sets its own `ownerPod` and saves the header again, so this is only a problem if that replica also missed
+  earlier saves (limit 2).
+- **New: two saves of the same conversation can arrive in a different order on different replicas** only if the vnet
+  reorders multicasts; I have not checked whether it can. The aggregator sends one batch at a time per chat pod.
+
+### Verification on KIND (official images and scripts, one step at a time)
+1. Build and deploy all images, refresh KIND, `probler-topo` at 0.
+2. Health: `ChatCnvDb`, `ChatGrpDb`, `ChatStatDb` in area 81 only on chat-orm pods, as today.
+3. Tanto/chat tests, the chat pod tests (`01-chat-stack`, `03-chat-replicas`) and the full suite.
+4. **7.5K only when you ask**, comparing the conversation backlog with today's run.
