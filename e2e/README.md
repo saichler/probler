@@ -23,6 +23,7 @@ npx playwright install chromium    # once
 npm run inventory                  # only after a *-config.js / nav config / shell change
 npm test                           # desktop + mobile
 npm run test:desktop | test:mobile | test:smoke
+npm run test:stack                 # chat pod restart/crash/loss/rebalance, stored data, token; alone, ~2h
 npm run lint:sleep && npm run lint:scratch
 
 # 4. tear down (also stops the simulator unless KEEP_SIM=1)
