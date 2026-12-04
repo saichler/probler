@@ -4,8 +4,7 @@ Layer 8 Ecosystem is licensed under the Apache License, Version 2.0.
 */
 // What chat-orm saved, read through the web API -- never from the database.
 // Conversations, members, groups and statuses are saved on every chat-orm
-// replica in area 81 (multicast, no transaction); a GET returns one replica's
-// copy, and the copies are not compared (plan limit 2). Messages are
+// replica in area 81; a GET returns the ChatOrmGroup leader's copy. Messages are
 // saved only on the chat-orm replica with the number of the chat pod that owns
 // the conversation, in ChatMsgDb area <replica number>.
 

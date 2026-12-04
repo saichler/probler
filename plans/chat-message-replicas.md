@@ -1,8 +1,8 @@
 # Chat messages per chat-orm replica
 
 **Status: phases 0-5 are done and pushed (l8common `46bc262`, l8ai `0d1efba` + `4e4b3a1`, probler `a91fd64` + `deeac62`).
-Change A (section 8) is approved and implemented; its l8orm fix (section 8, "Fix A1") is pushed (l8types `90fc5d0`,
-l8orm `6a2ed44`).**
+Change A (section 8) is reverted (l8ai `b09d3ee`, 2026-12-04): the 3 area 81 services are transactional again, in
+`ChatOrmGroup`. Fix A1 (l8types `90fc5d0`, l8orm `6a2ed44`) and the l8bus RX queue (`83a5965`) stay.**
 
 **Decisions:**
 - **`ChatMsgDb` is a regular transactional service again, and the service area is the replica number.** Its name stays
@@ -15,10 +15,9 @@ l8orm `6a2ed44`).**
   would reach all 3 chat-orm pods and each would start its own transaction.
 - **For now, a conversation that moves to another chat pod loses its history** (limit 13). How and when to copy its
   messages is parked (section 5).
-- **Change A (2026-12-02, section 8): area 81 has no transactions and no group.** `ChatCnvDb`, `ChatGrpDb` and
-  `ChatStatDb` stop using transactions and `ChatOrmGroup`. Saves are multicast to every chat-orm replica, and reads go to
-  any one replica with `Request("")`. Rebalancing multicasts the released conversations and does not wait for a reply.
-  This replaces the area 81 parts of the decisions above, of section 1 and of design 9.
+- **Change A (2026-12-02, section 8) is reverted (2026-12-04, l8ai `b09d3ee`).** It took `ChatCnvDb`, `ChatGrpDb` and
+  `ChatStatDb` off transactions and `ChatOrmGroup`, with multicast saves and `Request("")` reads. The issue is what is
+  saved, not the rate it is saved at, so the 3 services are transactional again and the decisions above apply as before.
 
 ## 1. Goal
 
