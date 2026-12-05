@@ -34,6 +34,14 @@ spec:
       labels:
         app: probler-vnet
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-vnet
       hostNetwork: true
       containers:
         - name: probler-vnet
@@ -80,6 +88,14 @@ spec:
       labels:
         app: probler-logs
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-logs
       hostNetwork: true
       containers:
         - name: probler-logs
@@ -126,6 +142,14 @@ spec:
       labels:
         app: probler-parser
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-parser
       initContainers:
         # Wait for the vnet on this node before starting: services connect to
         # $NODE_IP and panic if the vnet does not answer their first requests.
@@ -185,6 +209,14 @@ spec:
       labels:
         app: probler-collector
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-collector
       initContainers:
         # Wait for the vnet on this node before starting: services connect to
         # $NODE_IP and panic if the vnet does not answer their first requests.
@@ -244,6 +276,14 @@ spec:
       labels:
         app: probler-box
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-box
       initContainers:
         # Wait for the vnet on this node before starting: services connect to
         # $NODE_IP and panic if the vnet does not answer their first requests.
@@ -303,6 +343,14 @@ spec:
       labels:
         app: probler-gpu
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-gpu
       initContainers:
         # Wait for the vnet on this node before starting: services connect to
         # $NODE_IP and panic if the vnet does not answer their first requests.
@@ -362,6 +410,14 @@ spec:
       labels:
         app: probler-k8s
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-k8s
       initContainers:
         # Wait for the vnet on this node before starting: services connect to
         # $NODE_IP and panic if the vnet does not answer their first requests.
@@ -421,6 +477,14 @@ spec:
       labels:
         app: probler-orm
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-orm
       initContainers:
         # Wait for the vnet on this node before starting: services connect to
         # $NODE_IP and panic if the vnet does not answer their first requests.
@@ -473,7 +537,7 @@ metadata:
     app: probler-chat-orm
 spec:
   serviceName: probler-chat-orm
-  replicas: 3
+  replicas: 1
   selector:
     matchLabels:
       app: probler-chat-orm
@@ -482,6 +546,14 @@ spec:
       labels:
         app: probler-chat-orm
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-chat-orm
       initContainers:
         # Wait for the vnet on this node before starting: services connect to
         # $NODE_IP and panic if the vnet does not answer their first requests.
@@ -531,7 +603,7 @@ metadata:
     app: probler-chat
 spec:
   serviceName: probler-chat
-  replicas: 3
+  replicas: 1
   selector:
     matchLabels:
       app: probler-chat
@@ -540,6 +612,14 @@ spec:
       labels:
         app: probler-chat
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-chat
       terminationGracePeriodSeconds: 30
       initContainers:
         # Wait for the vnet on this node before starting: services connect to
@@ -630,7 +710,7 @@ metadata:
     app: probler-chat-router
 spec:
   serviceName: probler-chat-router
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app: probler-chat-router
@@ -639,6 +719,14 @@ spec:
       labels:
         app: probler-chat-router
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-chat-router
       serviceAccountName: probler-chat-router
       initContainers:
         # Wait for the vnet on this node before starting: services connect to
@@ -713,7 +801,7 @@ metadata:
     app: probler-chat-users
 spec:
   serviceName: probler-chat-users
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app: probler-chat-users
@@ -722,6 +810,14 @@ spec:
       labels:
         app: probler-chat-users
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-chat-users
       initContainers:
         # Wait for the vnet on this node before starting: services connect to
         # $NODE_IP and panic if the vnet does not answer their first requests.
@@ -780,6 +876,14 @@ spec:
       labels:
         app: probler-chat-agent
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-chat-agent
       initContainers:
         # Wait for the vnet on this node before starting: services connect to
         # $NODE_IP and panic if the vnet does not answer their first requests.
@@ -839,6 +943,14 @@ spec:
       labels:
         app: probler-alarms
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-alarms
       initContainers:
         # Wait for the vnet on this node before starting: services connect to
         # $NODE_IP and panic if the vnet does not answer their first requests.
@@ -898,6 +1010,14 @@ spec:
       labels:
         app: probler-webui2
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-webui2
       hostNetwork: true
       initContainers:
         # Wait for the vnet on this node before starting: services connect to
@@ -958,6 +1078,14 @@ spec:
       labels:
         app: probler-log-agent
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-log-agent
       initContainers:
         # Wait for the vnet on this node before starting: services connect to
         # $NODE_IP and panic if the vnet does not answer their first requests.
@@ -1021,6 +1149,14 @@ spec:
       labels:
         app: probler-topo
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-topo
       initContainers:
         # Wait for the vnet on this node before starting: services connect to
         # $NODE_IP and panic if the vnet does not answer their first requests.
@@ -1423,6 +1559,14 @@ spec:
       labels:
         app: l8collector-admission
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: l8collector-admission
       serviceAccountName: l8collector-admission
       initContainers:
         # Wait for the vnet on this node before starting: services connect to

@@ -39,6 +39,14 @@ spec:
       labels:
         app: probler-vnet
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-vnet
       hostNetwork: true
       imagePullSecrets:
         - name: harbor-pull
@@ -87,6 +95,14 @@ spec:
       labels:
         app: probler-logs
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-logs
       hostNetwork: true
       imagePullSecrets:
         - name: harbor-pull
@@ -126,7 +142,7 @@ metadata:
     app: probler-parser
 spec:
   serviceName: probler-parser
-  replicas: 12
+  replicas: 3
   selector:
     matchLabels:
       app: probler-parser
@@ -135,6 +151,14 @@ spec:
       labels:
         app: probler-parser
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-parser
       imagePullSecrets:
         - name: harbor-pull
       initContainers:
@@ -187,7 +211,7 @@ metadata:
     app: probler-collector
 spec:
   serviceName: probler-collector
-  replicas: 12
+  replicas: 3
   selector:
     matchLabels:
       app: probler-collector
@@ -196,6 +220,14 @@ spec:
       labels:
         app: probler-collector
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-collector
       imagePullSecrets:
         - name: harbor-pull
       initContainers:
@@ -257,6 +289,14 @@ spec:
       labels:
         app: probler-box
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-box
       imagePullSecrets:
         - name: harbor-pull
       initContainers:
@@ -318,6 +358,14 @@ spec:
       labels:
         app: probler-gpu
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-gpu
       imagePullSecrets:
         - name: harbor-pull
       initContainers:
@@ -379,6 +427,14 @@ spec:
       labels:
         app: probler-k8s
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-k8s
       imagePullSecrets:
         - name: harbor-pull
       initContainers:
@@ -431,7 +487,7 @@ metadata:
     app: probler-orm
 spec:
   serviceName: probler-orm
-  replicas: 1
+  replicas: 3
   selector:
     matchLabels:
       app: probler-orm
@@ -440,6 +496,14 @@ spec:
       labels:
         app: probler-orm
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-orm
       imagePullSecrets:
         - name: harbor-pull
       initContainers:
@@ -503,6 +567,14 @@ spec:
       labels:
         app: probler-chat-orm
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-chat-orm
       imagePullSecrets:
         - name: harbor-pull
       initContainers:
@@ -563,16 +635,15 @@ spec:
       labels:
         app: probler-chat
     spec:
-      terminationGracePeriodSeconds: 30
+      # Exactly one pod of this set per node.
       affinity:
         podAntiAffinity:
-          preferredDuringSchedulingIgnoredDuringExecution:
-            - weight: 100
-              podAffinityTerm:
-                topologyKey: kubernetes.io/hostname
-                labelSelector:
-                  matchLabels:
-                    app: probler-chat
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-chat
+      terminationGracePeriodSeconds: 30
       imagePullSecrets:
         - name: harbor-pull
       initContainers:
@@ -664,7 +735,7 @@ metadata:
     app: probler-chat-router
 spec:
   serviceName: probler-chat-router
-  replicas: 2
+  replicas: 3
   selector:
     matchLabels:
       app: probler-chat-router
@@ -673,15 +744,14 @@ spec:
       labels:
         app: probler-chat-router
     spec:
+      # Exactly one pod of this set per node.
       affinity:
         podAntiAffinity:
-          preferredDuringSchedulingIgnoredDuringExecution:
-            - weight: 100
-              podAffinityTerm:
-                topologyKey: kubernetes.io/hostname
-                labelSelector:
-                  matchLabels:
-                    app: probler-chat-router
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-chat-router
       imagePullSecrets:
         - name: harbor-pull
       serviceAccountName: probler-chat-router
@@ -758,7 +828,7 @@ metadata:
     app: probler-chat-users
 spec:
   serviceName: probler-chat-users
-  replicas: 2
+  replicas: 3
   selector:
     matchLabels:
       app: probler-chat-users
@@ -767,15 +837,14 @@ spec:
       labels:
         app: probler-chat-users
     spec:
+      # Exactly one pod of this set per node.
       affinity:
         podAntiAffinity:
-          preferredDuringSchedulingIgnoredDuringExecution:
-            - weight: 100
-              podAffinityTerm:
-                topologyKey: kubernetes.io/hostname
-                labelSelector:
-                  matchLabels:
-                    app: probler-chat-users
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-chat-users
       imagePullSecrets:
         - name: harbor-pull
       initContainers:
@@ -827,7 +896,7 @@ metadata:
     app: probler-chat-agent
 spec:
   serviceName: probler-chat-agent
-  replicas: 2
+  replicas: 3
   selector:
     matchLabels:
       app: probler-chat-agent
@@ -836,15 +905,14 @@ spec:
       labels:
         app: probler-chat-agent
     spec:
+      # Exactly one pod of this set per node.
       affinity:
         podAntiAffinity:
-          preferredDuringSchedulingIgnoredDuringExecution:
-            - weight: 100
-              podAffinityTerm:
-                topologyKey: kubernetes.io/hostname
-                labelSelector:
-                  matchLabels:
-                    app: probler-chat-agent
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-chat-agent
       imagePullSecrets:
         - name: harbor-pull
       initContainers:
@@ -897,7 +965,7 @@ metadata:
     app: probler-alarms
 spec:
   serviceName: probler-alarms
-  replicas: 1
+  replicas: 3
   selector:
     matchLabels:
       app: probler-alarms
@@ -906,6 +974,14 @@ spec:
       labels:
         app: probler-alarms
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-alarms
       imagePullSecrets:
         - name: harbor-pull
       initContainers:
@@ -967,6 +1043,14 @@ spec:
       labels:
         app: probler-webui2
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-webui2
       hostNetwork: true
       imagePullSecrets:
         - name: harbor-pull
@@ -1029,6 +1113,14 @@ spec:
       labels:
         app: probler-log-agent
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-log-agent
       imagePullSecrets:
         - name: harbor-pull
       initContainers:
@@ -1085,7 +1177,7 @@ metadata:
     app: probler-topo
 spec:
   serviceName: probler-topo
-  replicas: 1
+  replicas: 3
   selector:
     matchLabels:
       app: probler-topo
@@ -1094,6 +1186,14 @@ spec:
       labels:
         app: probler-topo
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: probler-topo
       imagePullSecrets:
         - name: harbor-pull
       initContainers:
@@ -1491,7 +1591,7 @@ metadata:
   namespace: probler
 spec:
   serviceName: l8collector-admission
-  replicas: 1
+  replicas: 3
   selector:
     matchLabels:
       app: l8collector-admission
@@ -1500,6 +1600,14 @@ spec:
       labels:
         app: l8collector-admission
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: l8collector-admission
       serviceAccountName: l8collector-admission
       imagePullSecrets:
         - name: harbor-pull
