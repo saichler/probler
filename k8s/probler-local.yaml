@@ -80,15 +80,14 @@ spec:
 ---
 
 apiVersion: apps/v1
-kind: StatefulSet
+kind: Deployment
 metadata:
   namespace: probler
   name: probler-parser
   labels:
     app: probler-parser
 spec:
-  serviceName: probler-parser
-  replicas: 3
+  replicas: 12
   selector:
     matchLabels:
       app: probler-parser
@@ -97,14 +96,6 @@ spec:
       labels:
         app: probler-parser
     spec:
-      # Exactly one pod of this set per node.
-      affinity:
-        podAntiAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            - topologyKey: kubernetes.io/hostname
-              labelSelector:
-                matchLabels:
-                  app: probler-parser
       imagePullSecrets:
         - name: harbor-pull
       initContainers:
@@ -144,15 +135,14 @@ spec:
 ---
 
 apiVersion: apps/v1
-kind: StatefulSet
+kind: Deployment
 metadata:
   namespace: probler
   name: probler-collector
   labels:
     app: probler-collector
 spec:
-  serviceName: probler-collector
-  replicas: 3
+  replicas: 12
   selector:
     matchLabels:
       app: probler-collector
@@ -161,14 +151,6 @@ spec:
       labels:
         app: probler-collector
     spec:
-      # Exactly one pod of this set per node.
-      affinity:
-        podAntiAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            - topologyKey: kubernetes.io/hostname
-              labelSelector:
-                matchLabels:
-                  app: probler-collector
       imagePullSecrets:
         - name: harbor-pull
       initContainers:
@@ -378,7 +360,7 @@ metadata:
     app: probler-orm
 spec:
   serviceName: probler-orm
-  replicas: 3
+  replicas: 1
   selector:
     matchLabels:
       app: probler-orm
@@ -387,14 +369,6 @@ spec:
       labels:
         app: probler-orm
     spec:
-      # Exactly one pod of this set per node.
-      affinity:
-        podAntiAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            - topologyKey: kubernetes.io/hostname
-              labelSelector:
-                matchLabels:
-                  app: probler-orm
       imagePullSecrets:
         - name: harbor-pull
       initContainers:
@@ -831,7 +805,7 @@ metadata:
     app: probler-alarms
 spec:
   serviceName: probler-alarms
-  replicas: 3
+  replicas: 1
   selector:
     matchLabels:
       app: probler-alarms
@@ -840,14 +814,6 @@ spec:
       labels:
         app: probler-alarms
     spec:
-      # Exactly one pod of this set per node.
-      affinity:
-        podAntiAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            - topologyKey: kubernetes.io/hostname
-              labelSelector:
-                matchLabels:
-                  app: probler-alarms
       imagePullSecrets:
         - name: harbor-pull
       initContainers:
@@ -1008,7 +974,7 @@ metadata:
     app: probler-topo
 spec:
   serviceName: probler-topo
-  replicas: 3
+  replicas: 0
   selector:
     matchLabels:
       app: probler-topo
@@ -1017,14 +983,6 @@ spec:
       labels:
         app: probler-topo
     spec:
-      # Exactly one pod of this set per node.
-      affinity:
-        podAntiAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            - topologyKey: kubernetes.io/hostname
-              labelSelector:
-                matchLabels:
-                  app: probler-topo
       imagePullSecrets:
         - name: harbor-pull
       initContainers:
@@ -1415,13 +1373,12 @@ spec:
 ---
 
 apiVersion: apps/v1
-kind: StatefulSet
+kind: Deployment
 metadata:
   name: l8collector-admission
   namespace: probler
 spec:
-  serviceName: l8collector-admission
-  replicas: 3
+  replicas: 1
   selector:
     matchLabels:
       app: l8collector-admission
@@ -1430,14 +1387,6 @@ spec:
       labels:
         app: l8collector-admission
     spec:
-      # Exactly one pod of this set per node.
-      affinity:
-        podAntiAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            - topologyKey: kubernetes.io/hostname
-              labelSelector:
-                matchLabels:
-                  app: l8collector-admission
       serviceAccountName: l8collector-admission
       imagePullSecrets:
         - name: harbor-pull
