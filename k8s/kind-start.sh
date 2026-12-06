@@ -80,6 +80,15 @@ echo "Waiting for probler-vnet to be Ready..."
 echo "Waiting for probler-logs to be Ready..."
 "${KUBECTL[@]}" -n probler rollout status statefulset/probler-logs --timeout=120s
 
+# llmsim (the LLM simulator on the host) serves HTTPS with its own CA: give it
+# to the chat agent (LLM_EXTRA_CA_FILE) when llmsim has made one.
+LLMSIM_CA="${LLMSIM_CA:-${SCRIPT_DIR}/../../l8opensim/go/llmsim/certs/llmsim-ca.crt}"
+if [ -f "${LLMSIM_CA}" ]; then
+  echo "Trusting the llmsim CA ${LLMSIM_CA} in the chat agent..."
+  "${KUBECTL[@]}" -n probler create configmap llmsim-ca --from-file=llmsim-ca.crt="${LLMSIM_CA}" \
+    --dry-run=client -o yaml | "${KUBECTL[@]}" apply -f -
+fi
+
 echo "Phase 2: Deploying core services..."
 head -n "${PHASE2_END}" "${MANIFEST}" | "${KUBECTL[@]}" apply -f -
 

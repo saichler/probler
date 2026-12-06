@@ -20,6 +20,7 @@ package main
 
 import (
 	_ "embed"
+	"os"
 
 	"github.com/saichler/l8ai/go/ai/agent"
 	"github.com/saichler/l8bus/go/overlay/vnic"
@@ -48,6 +49,26 @@ var llmFallbacks = map[string]string{
 
 const systemPrompt = `You work in Probler, a datacenter management system. Its data covers network devices (NetworkDevice: vendors, models, status, uptime, interfaces, physical inventory), GPU servers (GpuDevice: one record per server, not per GPU; deviceInfo.gpuCount is how many GPUs the server has, so the number of GPUs is sum(deviceInfo.gpuCount) while count(*) is the number of servers; GPU models, utilization, memory, temperatures, driver and CUDA versions), Kubernetes clusters (K8SCluster, nodes, pods, deployments, services, storage), alarms and events (Alarm, EventRecord) and polling targets (L8PTarget). Prefer aggregate queries for counts and status summaries.`
 
+// extraCAEnv names a PEM file of more CAs the agent trusts for the LLM
+// services, e.g. the llmsim simulator's CA in the KIND scale tests. Unset in
+// production: the image trusts only llmCA and the system CAs.
+const extraCAEnv = "LLM_EXTRA_CA_FILE"
+
+// trustedCAs is llmCA plus the CAs of $LLM_EXTRA_CA_FILE, if set and readable.
+func trustedCAs(res ifs.IResources) string {
+	path := os.Getenv(extraCAEnv)
+	if path == "" {
+		return llmCA
+	}
+	extra, err := os.ReadFile(path)
+	if err != nil {
+		res.Logger().Error("cannot read ", extraCAEnv, " ", path, ": ", err.Error())
+		return llmCA
+	}
+	res.Logger().Info("trusting the LLM CAs of ", path)
+	return llmCA + "\n" + string(extra)
+}
+
 func main() {
 	res := common.CreateResources("chat-agent")
 	// The same models the web server registers (newui), through Tanto, so the
@@ -64,7 +85,7 @@ func main() {
 		HelpDocs:      helpDocs,
 		WebToolsURL:   "https://tools.test-llm.dev",
 		Fallbacks:     llmFallbacks,
-		TrustedCAs:    llmCA,
+		TrustedCAs:    trustedCAs(res),
 	}, nic)
 
 	res.Logger().Info("chat agent activated")

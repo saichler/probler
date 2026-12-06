@@ -845,9 +845,22 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: status.hostIP
+            # The llmsim simulator's CA (HTTPS like a real LLM), from the
+            # llmsim-ca ConfigMap that kind-start.sh makes when llmsim's
+            # certs exist; without it the agent trusts only its own CAs.
+            - name: LLM_EXTRA_CA_FILE
+              value: /etc/llmsim/llmsim-ca.crt
           volumeMounts:
             - name: hdata
               mountPath: /data
+            - name: llmsim-ca
+              mountPath: /etc/llmsim
+              readOnly: true
+      volumes:
+        - name: llmsim-ca
+          configMap:
+            name: llmsim-ca
+            optional: true
   volumeClaimTemplates:
     - metadata:
         name: hdata
