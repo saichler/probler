@@ -91,3 +91,13 @@ Environment: `LLMSIM` (llmsim from this host, default `https://localhost:9080`),
 default `https://172.18.0.1:9080`; seed points the llmsim LLM providers at it), `N`, `STAGES`, `RAMP`, `HOLD`, `KCTX` (default `kind-probler`).
 
 Before a run, `ulimit -n` must be high on the host running the tool (10K users need 10K+ sockets).
+
+## Loops and profiling (`loop/`)
+
+| Script | What it does |
+|---|---|
+| `loop/scale-loop.sh` | Fresh KIND per stage, `START` + `STEP` until the first failure, then bisects to `RES`. Summary in `results/scale-loop-<date>.txt` |
+| `loop/res-monitor.sh` | Every 30 s: memory and CPU of each chat pod (cgroup files; KIND has no metrics-server); every 2 min: messages per conversation in chat-orm |
+| `loop/drain-sampler.sh` | Conversations and messages saved by chat-orm, to see when the saves end |
+| `loop/pprof-grab.sh <alias> <dir> <tag>` | 5 s CPU and heap profile of a process through the Health API: `GET /probler/0/Health?body={"aUuid":…,"pprofCollect":true}` |
+| `loop/run-10k-pprof.sh` | 10K users with profiles of chat-agent, chat and chat-router at the hold start and whenever chat-agent CPU passes `PEAK` cores |
