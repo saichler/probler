@@ -1,0 +1,2 @@
+2026-12-06 08:35:03 === scale loop (1 node, 5 cyclic chats/user, llmsim 1s overload): from 100 by 100, bisect to 25 ===
+2026-12-06 08:35:03 stage 100: fresh cluster -> /home/saichler/proj/src/github.com/saichler/probler/go/scale/tanto/results/s100-chats5-lat1s-overload-20261206-0835-loop

@@ -1,0 +1,24 @@
+2026-12-05 07:37:23 === scale loop: from 4000 by 2000, bisect to 500 ===
+2026-12-05 07:37:23 stage 4000: fresh cluster -> /home/saichler/proj/src/github.com/saichler/probler/go/scale/tanto/results/s4000-20261205-0737-loop
+2026-12-05 08:01:14 stage 4000: stage 4000   PASS  sent=204634 ok=204629 timeout=0 failed=0 errReply=0 multiReply=0 fail=0.000%  p50=102ms p90=122ms p99=127ms max=306ms | load ended 07:59:57, conversations 46665 all saved by 08:00:06
+2026-12-05 08:01:36 stage 6000: fresh cluster -> /home/saichler/proj/src/github.com/saichler/probler/go/scale/tanto/results/s6000-20261205-0801-loop
+2026-12-05 08:25:49 stage 6000: stage 6000   PASS  sent=306899 ok=306890 timeout=0 failed=0 errReply=0 multiReply=0 fail=0.000%  p50=102ms p90=122ms p99=128ms max=422ms | load ended 08:24:31, conversations 72105 all saved by 08:24:40
+2026-12-05 08:26:11 stage 8000: fresh cluster -> /home/saichler/proj/src/github.com/saichler/probler/go/scale/tanto/results/s8000-20261205-0826-loop
+2026-12-05 08:41:53 === single stage 8000 (rerun; loop paused after it) ===
+2026-12-05 08:41:53 stage 8000: fresh cluster -> /home/saichler/proj/src/github.com/saichler/probler/go/scale/tanto/results/s8000-20261205-0841-loop
+2026-12-05 09:33:21 === resumed after pause; kind manifest = probler 206f96e (one pod per node for chat only) ===
+2026-12-05 09:33:21 === scale loop: from 8000 by 2000, bisect to 500 ===
+2026-12-05 09:33:21 stage 8000: fresh cluster -> /home/saichler/proj/src/github.com/saichler/probler/go/scale/tanto/results/s8000-20261205-0933-loop
+2026-12-05 09:58:08 stage 8000: stage 8000   PASS  sent=408856 ok=408854 timeout=0 failed=0 errReply=0 multiReply=0 fail=0.000%  p50=103ms p90=123ms p99=147ms max=431ms | load ended 09:56:49, conversations 93506 all saved by 09:57:00
+2026-12-05 09:58:31 stage 10000: fresh cluster -> /home/saichler/proj/src/github.com/saichler/probler/go/scale/tanto/results/s10000-20261205-0958-loop
+2026-12-05 10:24:06 stage 10000: stage 10000  PASS  sent=510845 ok=510848 timeout=0 failed=0 errReply=0 multiReply=0 fail=0.000%  p50=104ms p90=124ms p99=310ms max=825ms | load ended 10:22:46, conversations 118783 all saved by 10:22:58
+2026-12-05 10:24:28 stage 12000: fresh cluster -> /home/saichler/proj/src/github.com/saichler/probler/go/scale/tanto/results/s12000-20261205-1024-loop
+2026-12-05 10:50:41 stage 12000: stage 12000  PASS  sent=612249 ok=612218 timeout=0 failed=0 errReply=0 multiReply=0 fail=0.000%  p50=105ms p90=126ms p99=383ms max=900ms | load ended 10:49:20, conversations 142030 all saved by 10:49:34
+2026-12-05 10:51:05 stage 14000: fresh cluster -> /home/saichler/proj/src/github.com/saichler/probler/go/scale/tanto/results/s14000-20261205-1051-loop
+2026-12-05 11:19:03 stage 14000: stage 14000  FAIL  sent=189033 ok=183516 timeout=0 failed=0 errReply=0 multiReply=0 fail=0.000%  p50=24.615s p90=1m46.697s p99=1m50.312s max=1m59.929s | load ended 11:16:59, conversations 67032 all saved by 11:17:50
+2026-12-05 11:19:20 first failure at 14000; last pass 12000; bisecting
+2026-12-05 11:19:20 stage 13000: fresh cluster -> /home/saichler/proj/src/github.com/saichler/probler/go/scale/tanto/results/s13000-20261205-1119-loop
+2026-12-05 11:46:12 stage 13000: stage 13000  PASS  sent=663510 ok=663514 timeout=0 failed=0 errReply=0 multiReply=0 fail=0.000%  p50=106ms p90=136ms p99=421ms max=990ms | load ended 11:44:50, conversations 151597 all saved by 11:45:04
+2026-12-05 11:46:35 stage 13500: fresh cluster -> /home/saichler/proj/src/github.com/saichler/probler/go/scale/tanto/results/s13500-20261205-1146-loop
+2026-12-05 12:14:11 stage 13500: stage 13500  FAIL  sent=181760 ok=173165 timeout=0 failed=0 errReply=0 multiReply=0 fail=0.000%  p50=59.6s p90=1m16.529s p99=1m21.414s max=1m27.847s | load ended 12:12:38, conversations 62861 all saved by 12:12:59
+2026-12-05 12:14:30 === sweet spot: 13000 users pass, 13500 fail ===

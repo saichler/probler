@@ -1,0 +1,4 @@
+2026-12-06 08:03:24 === scale loop (1 node, 5 cyclic chats/user, llmsim 1s https): from 8000 by 2000, bisect to 500 ===
+2026-12-06 08:03:24 stage 8000: fresh cluster -> /home/saichler/proj/src/github.com/saichler/probler/go/scale/tanto/results/s8000-chats5-lat1s-https-20261206-0803-loop
+2026-12-06 08:27:27 stage 8000: stage 8000   PASS  sent=378239 ok=378251 timeout=0 failed=0 errReply=0 multiReply=0 fail=0.000%  p50=1.541s p90=1.728s p99=1.856s max=2.926s | load ended 08:27:21, conversations 79995 all saved by 08:12:24
+2026-12-06 08:27:45 stage 10000: fresh cluster -> /home/saichler/proj/src/github.com/saichler/probler/go/scale/tanto/results/s10000-chats5-lat1s-https-20261206-0827-loop

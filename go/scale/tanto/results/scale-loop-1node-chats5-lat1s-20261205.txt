@@ -1,0 +1,15 @@
+2026-12-05 20:19:11 === scale loop (1 node, 5 cyclic chats/user, llmsim 1s): from 4000 by 2000, bisect to 500 ===
+2026-12-05 20:19:11 stage 4000: fresh cluster -> /home/saichler/proj/src/github.com/saichler/probler/go/scale/tanto/results/s4000-chats5-lat1s-20261205-2019-loop
+2026-12-05 20:42:51 stage 4000: stage 4000   PASS  sent=189686 ok=189700 timeout=0 failed=0 errReply=0 multiReply=0 fail=0.000%  p50=1.509s p90=1.686s p99=1.783s max=1.879s | load ended 20:42:48, conversations 30000 all saved by 20:24:49
+2026-12-05 20:43:05 stage 6000: fresh cluster -> /home/saichler/proj/src/github.com/saichler/probler/go/scale/tanto/results/s6000-chats5-lat1s-20261205-2043-loop
+2026-12-05 21:06:24 stage 6000: stage 6000   PASS  sent=284314 ok=284289 timeout=0 failed=0 errReply=0 multiReply=0 fail=0.000%  p50=1.513s p90=1.691s p99=1.79s max=1.923s | load ended 21:06:19, conversations 40000 all saved by 20:49:20
+2026-12-05 21:06:37 stage 8000: fresh cluster -> /home/saichler/proj/src/github.com/saichler/probler/go/scale/tanto/results/s8000-chats5-lat1s-20261205-2106-loop
+2026-12-05 21:30:23 stage 8000: stage 8000   PASS  sent=378250 ok=378214 timeout=0 failed=0 errReply=0 multiReply=0 fail=0.000%  p50=1.523s p90=1.704s p99=1.808s max=1.964s | load ended 21:30:18, conversations 50000 all saved by 21:13:19
+2026-12-05 21:30:38 stage 10000: fresh cluster -> /home/saichler/proj/src/github.com/saichler/probler/go/scale/tanto/results/s10000-chats5-lat1s-20261205-2130-loop
+2026-12-05 21:55:10 stage 10000: stage 10000  FAIL  sent=428391 ok=426565 timeout=0 failed=1 errReply=1 multiReply=0 fail=0.000%  p50=1.75s p90=7.375s p99=9.422s max=12.769s | load ended 21:54:58, conversations 60000 all saved by 21:38:00
+2026-12-05 21:55:34 first failure at 10000; last pass 8000; bisecting
+2026-12-05 21:55:34 stage 9000: fresh cluster -> /home/saichler/proj/src/github.com/saichler/probler/go/scale/tanto/results/s9000-chats5-lat1s-20261205-2155-loop
+2026-12-05 22:19:49 stage 9000: stage 9000   PASS  sent=425583 ok=425542 timeout=0 failed=0 errReply=0 multiReply=0 fail=0.000%  p50=1.534s p90=1.715s p99=1.825s max=2.704s | load ended 22:19:43, conversations 45000 all saved by 22:01:43
+2026-12-05 22:20:05 stage 9500: fresh cluster -> /home/saichler/proj/src/github.com/saichler/probler/go/scale/tanto/results/s9500-chats5-lat1s-20261205-2220-loop
+2026-12-05 22:44:36 stage 9500: stage 9500   FAIL  sent=433474 ok=431647 timeout=0 failed=0 errReply=0 multiReply=0 fail=0.000%  p50=1.573s p90=5.868s p99=8.208s max=14.129s | load ended 22:44:23, conversations 50000 all saved by 22:26:24
+2026-12-05 22:44:51 === sweet spot: 9000 users pass, 9500 fail ===
