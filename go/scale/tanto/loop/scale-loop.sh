@@ -5,7 +5,8 @@
 # 15m hold; run-scale-test.sh env such as CHATS, PARALLEL, THINK applies),
 # then waits for chat-orm to save everything (at most 30 minutes). Pod memory
 # and CPU go to each stage's resources.csv (res-monitor.sh); summary lines to
-# $SUMMARY. TAG names the stage directories, LAST_PASS seeds the bisect.
+# $SUMMARY. TAG names the stage directories, LAST_PASS seeds the bisect,
+# ONLY=1 runs just the START stage.
 # Overload example: PARALLEL=1 THINK=0s..0s START=100 STEP=100 RES=25 ./scale-loop.sh
 set -u
 SP="$(cd "$(dirname "$0")" && pwd)"
@@ -51,6 +52,9 @@ run_stage() {
   case "$verdict" in *PASS*) echo PASS ;; *) echo FAIL ;; esac
 }
 
+if [ -n "${ONLY:-}" ]; then  # ONLY=1: just the START stage
+  log "=== single stage $START (1 node, ${TAG:-}) ==="; run_stage $START > /dev/null; exit 0
+fi
 log "=== scale loop (1 node, 5 cyclic chats/user, llmsim 1s ${TAG:-}): from $START by $STEP, bisect to $RES ==="
 S=$START; last_pass=${LAST_PASS:-0}
 while :; do
