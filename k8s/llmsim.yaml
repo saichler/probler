@@ -1,0 +1,63 @@
+# llmsim (the LLM simulator of l8opensim) inside the cluster, for scale tests
+# whose LLM traffic is too much for a link to a workstation. One pod on node1,
+# on the host network: the chat agents reach it at https://<node1 IP>:9080.
+# Its CA comes from the llmsim-ca Secret (llmsim-ca.crt/.key) that
+# llmsim-deploy.sh makes from l8opensim/go/llmsim/certs, so the CA the agents
+# already trust (the llmsim-ca ConfigMap) stays valid.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: llmsim
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: llmsim
+  name: llmsim
+  labels:
+    app: llmsim
+spec:
+  replicas: 1
+  # On the host network a second pod cannot take the port: replace, not roll.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: llmsim
+  template:
+    metadata:
+      labels:
+        app: llmsim
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: node1
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      initContainers:
+        # llmsim writes its server certificate next to the CA: copy the CA
+        # out of the read-only Secret first.
+        - name: certs
+          image: registry.layer-8.dev:44443/probler/llmsim:latest
+          imagePullPolicy: Always
+          command: ["sh", "-c", "cp /ca/llmsim-ca.crt /ca/llmsim-ca.key /certs/"]
+          volumeMounts:
+            - name: ca
+              mountPath: /ca
+            - name: certs
+              mountPath: /certs
+      containers:
+        - name: llmsim
+          image: registry.layer-8.dev:44443/probler/llmsim:latest
+          imagePullPolicy: Always
+          args: ["-latency", "${LLMSIM_LATENCY}", "-tls-dir", "/certs", "-tls-hosts", "llmsim.llmsim.svc"]
+          ports:
+            - containerPort: 9080
+          volumeMounts:
+            - name: certs
+              mountPath: /certs
+      volumes:
+        - name: ca
+          secret:
+            secretName: llmsim-ca
+        - name: certs
+          emptyDir: {}
