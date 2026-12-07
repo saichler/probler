@@ -25,7 +25,7 @@ mkdir -p "${OUT}"
 TS=("${BIN}")
 ADMIN_USER="${ADMIN_USER:-admin}"           # needs the TEST security image (admin without TFA)
 ADMIN_PASS="${ADMIN_PASS:-abAdmin123!}"
-COMMON=(-state "${STATE}" -n "${N}" -chats "${CHATS:-5}" -catalog "${CATALOG}" -admin-user "${ADMIN_USER}" -admin-pass "${ADMIN_PASS}")
+COMMON=(-base "${WEB}" -state "${STATE}" -n "${N}" -chats "${CHATS:-5}" -catalog "${CATALOG}" -admin-user "${ADMIN_USER}" -admin-pass "${ADMIN_PASS}")
 
 # Background samplers: pod CPU/memory and llmsim stats every 30s.
 start_samplers() {
