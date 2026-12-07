@@ -2,14 +2,15 @@
 # Every 30s: memory (cgroup memory.current, MiB) and CPU (cgroup usage, cores
 # over the interval) of each chat pod; every 2 minutes also messages per
 # conversation saved on chat-orm. Usage: res-monitor.sh <out.csv> <conv.log>
-OUT="$1"; CONV="$2"; K="kubectl --context kind-probler -n probler"
-PODS="probler-chat-0 probler-chat-orm-0 probler-chat-router-0 probler-chat-users-0 probler-chat-agent-0"
+# KCTX picks the kubectl context (default kind-probler) and PODS the pods.
+OUT="$1"; CONV="$2"; K="kubectl --context ${KCTX:-kind-probler} -n probler"
+PODS="${PODS:-probler-chat-0 probler-chat-orm-0 probler-chat-router-0 probler-chat-users-0 probler-chat-agent-0}"
 declare -A last; lastT=0; i=0
 echo "time,pod,mem_mib,cpu_cores" > "$OUT"
 while true; do
   now=$(date +%s.%N)
   for p in $PODS; do
-    c=${p%-0}
+    c=${p%-[0-9]*}
     read -r mem usec < <($K exec $p -c $c -- sh -c 'echo $(cat /sys/fs/cgroup/memory.current) $(sed -n "s/^usage_usec //p" /sys/fs/cgroup/cpu.stat)' 2>/dev/null)
     [ -z "$mem" ] && continue
     cores=""
