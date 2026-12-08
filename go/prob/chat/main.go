@@ -52,6 +52,9 @@ func main() {
 	nic.WaitForConnection()
 
 	instance := chat.ActivateChat(nil, nic)
+	if err := chat.MarkReady(); err != nil {
+		res.Logger().Error("chat: cannot mark the pod ready: ", err.Error())
+	}
 
 	res.Logger().Info("chat instance activated")
 	common.WaitForSignal(res)

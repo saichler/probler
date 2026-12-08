@@ -905,6 +905,13 @@ spec:
         - name: probler-chat
           image: registry.layer-8.dev:44443/probler/probler-chat:latest
           imagePullPolicy: Always
+          # Ready only once the chat instance is up: it reclaimed its
+          # conversations and the router can see it (chat.MarkReady). The
+          # chat router's wait-for-chat waits for every pod to be Ready.
+          readinessProbe:
+            exec:
+              command: ["test", "-f", "/tmp/l8ai-chat-ready"]
+            periodSeconds: 2
           env:
             - name: NODE_IP
               valueFrom:
