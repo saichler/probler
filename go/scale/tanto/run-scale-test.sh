@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs the Tanto scale test phases of plans/tanto-scale-test.md against the
 # kind deployment. Each phase can run alone: ./run-scale-test.sh <phase>
-#   smoke | seed | stages | burst | soak | faults | all
+#   smoke | seed | stages | burst | soak | faults | all | clean-chat
+# stages, burst, soak and faults start from an empty chat database (clean_chat).
 # Results go to results/<timestamp>/.
 set -euo pipefail
 
@@ -70,6 +71,61 @@ for p in json.load(sys.stdin).get("list", []):
     done
 }
 
+# clean_chat empties the chat database before a test, so every test starts
+# from no conversations and its conversations spread over every chat pod:
+# stops the chat workloads (all but chat-orm), truncates every table of each
+# chat-orm replica's database, starts them again (the chat routers wait for
+# every chat pod), and drops the saved conversations from the state file, so
+# prepare creates new ones. CLEAN_CHAT=0 keeps the database.
+CHAT_SETS=(probler-chat-router probler-chat probler-chat-agent probler-chat-users)
+clean_chat() {
+  [ "${CLEAN_CHAT:-1}" = 0 ] && { echo "== chat database kept (CLEAN_CHAT=0)"; return; }
+  echo "== clean the chat database"
+  local k=(kubectl --context "${KCTX}" -n probler) s replicas=()
+  for s in "${CHAT_SETS[@]}"; do
+    replicas+=("$("${k[@]}" get sts "$s" -o jsonpath='{.spec.replicas}')")
+    "${k[@]}" scale sts "$s" --replicas=0 >/dev/null
+  done
+  for s in "${CHAT_SETS[@]}"; do
+    "${k[@]}" wait --for=delete pod -l "app=$s" --timeout=300s >/dev/null 2>&1 || true
+  done
+  local p
+  for p in $("${k[@]}" get pods -l app=probler-chat-orm -o name); do
+    "${k[@]}" exec "$p" -c probler-chat-orm -- su postgres -c '
+      for db in $(psql -Atc "select datname from pg_database where datname like '"'"'%chat%'"'"'"); do
+        t=$(psql -d "$db" -Atc "select string_agg(quote_ident(tablename), '"'"','"'"') from pg_tables where schemaname=current_schema()")
+        [ -n "$t" ] && psql -d "$db" -qc "truncate table $t cascade" && echo "  $db: truncated $t"
+      done'
+  done
+  local i
+  for i in 3 2 1 0; do
+    "${k[@]}" scale sts "${CHAT_SETS[$i]}" --replicas="${replicas[$i]}" >/dev/null
+  done
+  for s in "${CHAT_SETS[@]}"; do
+    "${k[@]}" rollout status sts "$s" --timeout=600s >/dev/null
+  done
+  echo "  chat workloads are up"
+  [ -f "${STATE}" ] && python3 - "${STATE}" <<'PY'
+import json, sys
+p = sys.argv[1]
+st = json.load(open(p))
+users = st.get("users", st) if isinstance(st, dict) else st
+n = 0
+for u in (users.values() if isinstance(users, dict) else users):
+    if isinstance(u, dict) and (u.pop("conv", None) is not None) | (u.pop("convs", None) is not None):
+        n += 1
+json.dump(st, open(p, "w"))
+print("  state: dropped the conversations of", n, "users")
+PY
+}
+
+# fresh starts a test from an empty chat database: new conversations, prepared.
+fresh() {
+  clean_chat
+  "${TS[@]}" login "${COMMON[@]}" -concurrency 50 | tee "${OUT}/login.log"
+  "${TS[@]}" prepare "${COMMON[@]}" -concurrency 50 | tee "${OUT}/prepare.log"
+}
+
 smoke() {
   echo "== smoke: llmsim, then one user, one turn"
   sim -f "${LLMSIM}/health"; echo
@@ -94,6 +150,7 @@ seed() {
 }
 
 stages() {
+  fresh
   echo "== stages ${STAGES}"
   profile '{"name":"default"}'
   "${TS[@]}" run "${COMMON[@]}" -stages "${STAGES}" -ramp "${RAMP}" -hold "${HOLD}" -think "${THINK:-5s..30s}" ${PARALLEL:+-parallel-chats} \
@@ -101,6 +158,7 @@ stages() {
 }
 
 burst() {
+  fresh
   echo "== burst: ${N} users, 0-2s think, 2 minutes"
   profile '{"name":"default"}'
   "${TS[@]}" run "${COMMON[@]}" -stages "${N}" -ramp 1m -hold 2m -think 0s..2s -stop-on-fail=false \
@@ -109,6 +167,7 @@ burst() {
 
 soak() {
   local users="${SOAK_USERS:?set SOAK_USERS to the highest passing stage}"
+  fresh
   echo "== soak: ${users} users for ${SOAK_HOLD:-2h}"
   profile '{"name":"default"}'
   "${TS[@]}" run "${COMMON[@]}" -stages "${users}" -ramp "${RAMP}" -hold "${SOAK_HOLD:-2h}" -think 5s..30s \
@@ -117,6 +176,7 @@ soak() {
 
 faults() {
   local users="${FAULT_USERS:?set FAULT_USERS to ~50% of the highest passing stage}"
+  fresh
   for p in limited chaos default; do
     echo "== faults: llmsim profile ${p}, ${users} users"
     profile "{\"name\":\"${p}\"}"
@@ -133,7 +193,8 @@ case "${1:-all}" in
   burst)  burst ;;
   soak)   soak ;;
   faults) faults ;;
+  clean-chat) clean_chat ;;
   all)    smoke; seed; stages; burst ;;
-  *) echo "usage: $0 smoke|seed|stages|burst|soak|faults|all"; exit 2 ;;
+  *) echo "usage: $0 smoke|seed|stages|burst|soak|faults|all|clean-chat"; exit 2 ;;
 esac
 echo "results in ${OUT}"

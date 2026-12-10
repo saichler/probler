@@ -16,12 +16,16 @@
 package main
 
 import (
+	"github.com/saichler/l8ai/go/ai/router"
 	common2 "github.com/saichler/l8common/go/common"
 	"github.com/saichler/l8types/go/ifs"
 	"github.com/saichler/probler/go/prob/common/models"
 )
 
 func main() {
+	// Every chat-router replica routes any chat request: send each one to
+	// the nearest replica, not to the leader.
+	router.RouteWebToNearest()
 	svr := common2.CreateWebServer("web", RegisterTypes)
 	svr.Start()
 }
