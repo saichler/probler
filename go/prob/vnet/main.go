@@ -16,6 +16,8 @@
 package main
 
 import (
+	"net/http"
+	_ "net/http/pprof"
 	"os"
 
 	"github.com/saichler/l8bus/go/overlay/vnet"
@@ -27,6 +29,15 @@ func main() {
 	net := vnet.NewVNet(resources)
 	net.Start()
 	resources.Logger().Info("vnet started!")
+
+	// PPROF_ADDR (e.g. 127.0.0.1:6061) serves the Go profiler, for load tests.
+	if addr := os.Getenv("PPROF_ADDR"); addr != "" {
+		go func() {
+			if err := http.ListenAndServe(addr, nil); err != nil {
+				resources.Logger().Error("vnet: pprof: ", err.Error())
+			}
+		}()
+	}
 
 	common2.WaitForSignal(resources)
 }
