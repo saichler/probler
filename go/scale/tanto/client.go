@@ -24,10 +24,66 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
+	"os"
 	"strconv"
+	"sync"
 	"time"
 )
+
+// errLog, when TANTO_ERRLOG names a file, gets one line per failed HTTP call:
+// when it started, how long it took, whether it rode a reused connection (and
+// how long that connection sat idle), and when the request was written.
+var (
+	errLogMu sync.Mutex
+	errLog   *os.File
+)
+
+func init() {
+	if p := os.Getenv("TANTO_ERRLOG"); p != "" {
+		if f, err := os.Create(p); err == nil {
+			errLog = f
+			fmt.Fprintln(f, "start,op,elapsed_ms,got_conn_ms,reused,was_idle,idle_ms,wrote_ms,local_addr,error")
+		}
+	}
+}
+
+type callTrace struct {
+	start           time.Time
+	gotConn, wrote  time.Duration
+	reused, wasIdle bool
+	idle            time.Duration
+	local           string
+}
+
+func (t *callTrace) clientTrace() *httptrace.ClientTrace {
+	return &httptrace.ClientTrace{
+		GotConn: func(i httptrace.GotConnInfo) {
+			t.gotConn = time.Since(t.start)
+			t.reused, t.wasIdle, t.idle = i.Reused, i.WasIdle, i.IdleTime
+			if i.Conn != nil {
+				t.local = i.Conn.LocalAddr().String()
+			}
+		},
+		WroteRequest: func(httptrace.WroteRequestInfo) { t.wrote = time.Since(t.start) },
+	}
+}
+
+func (t *callTrace) log(op string, err error) {
+	if errLog == nil {
+		return
+	}
+	msg := err.Error()
+	if len(msg) > 100 {
+		msg = msg[:100]
+	}
+	errLogMu.Lock()
+	fmt.Fprintf(errLog, "%s,%s,%d,%d,%t,%t,%d,%d,%s,%q\n", t.start.Format("15:04:05.000"), op,
+		time.Since(t.start).Milliseconds(), t.gotConn.Milliseconds(), t.reused, t.wasIdle,
+		t.idle.Milliseconds(), t.wrote.Milliseconds(), t.local, msg)
+	errLogMu.Unlock()
+}
 
 // Client is the probler REST client shared by every virtual user. GETs carry
 // an L8Query in ?body= (a bare GET is refused by the server).
@@ -96,8 +152,11 @@ func (c *Client) doAt(prefix, op, method, path, token string, body any, out any)
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	start := time.Now()
+	ct := &callTrace{start: start}
+	req = req.WithContext(httptrace.WithClientTrace(req.Context(), ct.clientTrace()))
 	resp, err := c.http.Do(req)
 	if err != nil {
+		ct.log(op, err)
 		c.stats.http(op, 0, time.Since(start))
 		c.stats.recordError(op, err)
 		return err
@@ -106,6 +165,7 @@ func (c *Client) doAt(prefix, op, method, path, token string, body any, out any)
 	resp.Body.Close()
 	c.stats.http(op, resp.StatusCode, time.Since(start))
 	if err != nil {
+		ct.log(op, err)
 		return err
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
