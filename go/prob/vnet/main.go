@@ -26,6 +26,7 @@ import (
 
 func main() {
 	resources := common2.CreateResources("vnet-" + os.Getenv("HOSTNAME"))
+	common2.StartStallWatch("vnet-" + os.Getenv("HOSTNAME"))
 	net := vnet.NewVNet(resources)
 	net.Start()
 	resources.Logger().Info("vnet started!")
