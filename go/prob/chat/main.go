@@ -42,6 +42,7 @@ func main() {
 		os.Exit(1)
 	}
 	res := common.CreateResources(aicommon.ReplicaAlias("chat", replica))
+	common.StartStallWatch(aicommon.ReplicaAlias("chat", replica))
 	if err = health.SetReplicaFromHostname(res); err != nil {
 		fmt.Println("probler-chat cannot start: " + err.Error())
 		os.Exit(1)
