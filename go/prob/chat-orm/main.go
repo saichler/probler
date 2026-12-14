@@ -41,7 +41,6 @@ func main() {
 		os.Exit(1)
 	}
 	res := common.CreateResources(aicommon.ReplicaAlias("chat-orm", replica))
-	common.StartStallWatch(aicommon.ReplicaAlias("chat-orm", replica))
 	if err = health.SetReplicaFromHostname(res); err != nil {
 		fmt.Println("probler-chat-orm cannot start: " + err.Error())
 		os.Exit(1)

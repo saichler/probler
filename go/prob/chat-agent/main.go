@@ -71,7 +71,6 @@ func trustedCAs(res ifs.IResources) string {
 
 func main() {
 	res := common.CreateResources("chat-agent")
-	common.StartStallWatch("chat-agent")
 	// The same models the web server registers (newui), through Tanto, so the
 	// agent can describe and decode everything the UI serves.
 	agent.CallRegisterModels(res, models.Register)

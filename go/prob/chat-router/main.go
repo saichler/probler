@@ -26,7 +26,6 @@ import (
 
 func main() {
 	res := common.CreateResources("chat-router")
-	common.StartStallWatch("chat-router")
 	ifs.SetNetworkMode(ifs.NETWORK_K8s)
 	nic := vnic.NewVirtualNetworkInterface(res, nil)
 	nic.Start()
