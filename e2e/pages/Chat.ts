@@ -259,9 +259,9 @@ export async function deleteProfile(api: Api, profileId: string): Promise<void> 
 }
 
 /** Creates a Tanto conversation of the API's user (like "+" on the Tanto row). */
-export async function createAgentConversation(api: Api, me: string, title: string): Promise<string> {
+export async function createAgentConversation(api: Api, me: string, title: string, llmProfileId?: string): Promise<string> {
     const conversationId = randomUUID();
-    await api.post('/81/ChatConv', { conversationId, peerKind: 3, peerKey: `agent|${me}`, title });
+    await api.post('/81/ChatConv', { conversationId, peerKind: 3, peerKey: `agent|${me}`, title, ...(llmProfileId ? { llmProfileId } : {}) });
     await expect.poll(async () =>
         (await api.query('/81/ChatConv', `select * from ChatConversation where conversationId=${conversationId}`)).list.length,
     { message: `Tanto conversation "${title}" was never created`, timeout: 30_000 }).toBe(1);

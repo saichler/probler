@@ -15,7 +15,8 @@ import { DesktopNav } from '../../pages/DesktopNav';
 import { Popup } from '../../pages/Popup';
 import { Chat, TANTO, createAgentConversation, createConversation, openUserPage, postMessages } from '../../pages/Chat';
 
-const LLM_TIMEOUT = 240_000;
+// The server is chosen with PROBLER_LLM (fixtures/env.ts).
+const LLM_TIMEOUT = ENV.llm.answerTimeoutMs;
 const LIVE_TIMEOUT = 30_000;
 
 function unique(prefix: string): string {
@@ -154,7 +155,7 @@ test.describe('chat bubble', () => {
         // Its own Tanto conversation: the default one collects every run's
         // answers, and the model reads that history.
         const title = unique('count');
-        await createAgentConversation(api, ENV.user, title);
+        await createAgentConversation(api, ENV.user, title, ENV.llm.profileId);
         const chat = new Chat(app);
         await chat.open();
         await chat.peer(TANTO).click();
@@ -188,7 +189,7 @@ test.describe('chat bubble', () => {
         // Its own Tanto conversation: the other Tanto test asks in the default
         // one in parallel, and a turn answers its conversation's last question.
         const title = unique('gpus');
-        await createAgentConversation(api, ENV.user, title);
+        await createAgentConversation(api, ENV.user, title, ENV.llm.profileId);
 
         const chat = new Chat(app);
         await chat.open();
@@ -215,7 +216,7 @@ test.describe('chat attachments', () => {
         const devices = await api.total('/0/NCache', 'NetworkDevice');
         expect(devices, 'the cluster has no network devices to count').toBeGreaterThan(0);
         const title = unique('file');
-        await createAgentConversation(api, ENV.user, title);
+        await createAgentConversation(api, ENV.user, title, ENV.llm.profileId);
 
         const chat = new Chat(app);
         await chat.open();
@@ -245,7 +246,7 @@ test.describe('chat files from Tanto', () => {
         const devices = await api.total('/0/NCache', 'NetworkDevice');
         expect(devices, 'the cluster has no network devices to export').toBeGreaterThan(0);
         const title = unique('csv');
-        const conversationId = await createAgentConversation(api, ENV.user, title);
+        const conversationId = await createAgentConversation(api, ENV.user, title, ENV.llm.profileId);
 
         const chat = new Chat(app);
         await chat.open();
