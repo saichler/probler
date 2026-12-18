@@ -167,7 +167,12 @@
         const typeName = config.type || 'warning';
         const typeConfig = TYPES[typeName] || TYPES.warning;
 
-        const content = buildContent(config, typeConfig);
+        // Wire the buttons before the popup is on screen: Layer8DPopup runs
+        // onShow 50ms after it shows the popup, and a click on Cancel or
+        // Confirm in that window was lost, leaving the popup open.
+        const content = document.createElement('div');
+        content.innerHTML = buildContent(config, typeConfig);
+        setupHandlers(content, config);
 
         Layer8DPopup.show({
             title: config.title || 'Confirm',
@@ -176,8 +181,6 @@
             showFooter: false,
             noPadding: false,
             onShow: function(body) {
-                setupHandlers(body, config);
-
                 // Focus the confirm button for keyboard accessibility
                 const confirmBtn = body.querySelector('.confirm-btn:not(.confirm-btn-cancel)');
                 if (confirmBtn) {

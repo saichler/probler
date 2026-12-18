@@ -177,7 +177,7 @@ test.describe('API keys: HTTPS API contract', () => {
         }
     });
 
-    test('4. a key session can list and manage its owner\'s keys', async ({ browser }) => {
+    test('4. a key session can list its owner\'s keys but not create, change or delete them', async ({ browser }) => {
         const rec = await createKey(browser, ME, `${tag}-4`);
         const other = await createKey(browser, ME, `${tag}-4-other`);
         await expect.poll(() => keyStatus(rec.key!), { timeout: REPLICATION_TIMEOUT }).toBe(200);
@@ -188,12 +188,24 @@ test.describe('API keys: HTTPS API contract', () => {
             expect(list.status).toBe(200);
             expect((list.json?.list || []).map((x: ApiKey) => x.keyId)).toContain(rec.keyId);
 
+            // A leaked key must not be able to mint keys that outlive its own revocation.
+            const refused = "can't be created, changed or deleted with an API key";
             const post = await k.send('POST', KEYS, { userId: ENV.user, name: `${tag}-4-minted` });
-            expect(post.status, `create with a key: ${post.text}`).toBe(200);
+            expect(post.status, `create with a key: ${post.text}`).toBe(400);
+            expect(post.text).toContain(refused);
             const patch = await k.send('PATCH', KEYS, { keyId: other.keyId, status: REVOKED });
-            expect(patch.status, `revoke with a key: ${patch.text}`).toBe(200);
-            await expect.poll(() => keyStatus(other.key!), { timeout: REPLICATION_TIMEOUT }).toBe(401);
-            await deleteKey(k, other.keyId);
+            expect(patch.status, `revoke with a key: ${patch.text}`).toBe(400);
+            expect(patch.text).toContain(refused);
+            const del = await k.send('DELETE', KEYS, keyQuery(other.keyId));
+            expect(del.status, `delete with a key: ${del.text}`).toBe(400);
+            expect(del.text).toContain(refused);
+
+            // Nothing changed: no key was minted and the other key still works.
+            const after = await k.send('GET', KEYS, OWN_KEYS);
+            const names = (after.json?.list || []).map((x: ApiKey) => x.name);
+            expect(names).not.toContain(`${tag}-4-minted`);
+            expect(names).toContain(`${tag}-4-other`);
+            expect(await keyStatus(other.key!)).toBe(200);
         } finally {
             await k.dispose();
         }
