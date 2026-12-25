@@ -1,6 +1,6 @@
 # Collector crash recovery: aggregated target starts every 3 minutes
 
-**Status: approved. Phase 1 (l8collector) is done and pushed (`27dce76`). Phase 2 is in progress.**
+**Status: approved. Phases 1 (l8collector, `27dce76`) and 2 (l8pollaris, `fa86a42`) are done and pushed. Phases 3-6 are not started.**
 
 ## 1. Goal
 
