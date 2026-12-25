@@ -207,13 +207,14 @@ spec:
 ---
 
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
   namespace: probler
   name: probler-collector
   labels:
     app: probler-collector
 spec:
+  serviceName: probler-collector
   replicas: 12
   selector:
     matchLabels:
@@ -1440,11 +1441,12 @@ spec:
 ---
 
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
   name: l8collector-admission
   namespace: probler
 spec:
+  serviceName: l8collector-admission
   replicas: 1
   selector:
     matchLabels:

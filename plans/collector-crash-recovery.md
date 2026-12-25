@@ -1,6 +1,6 @@
 # Collector crash recovery: aggregated target starts every 3 minutes
 
-**Status: approved. Phases 1 (l8collector, `27dce76`) and 2 (l8pollaris, `fa86a42`) are done and pushed. Phases 3-6 are not started.**
+**Status: approved. Phases 1 (l8collector, `27dce76`), 2 (l8pollaris, `e65c2b9`) and 3 (probler) are done and pushed. Nothing is deployed. Phases 4-6 are not started.**
 
 ## 1. Goal
 
@@ -102,11 +102,12 @@ cannot stop polling.
 |---|---|---|
 | kind, baremetal | StatefulSet | None |
 | gke, local | Deployment, 12 | StatefulSet, 12, with `serviceName`. Same volumes |
+| gke, local: `l8collector-admission` | Deployment, 1 | StatefulSet, 1, with `serviceName`. It gets `K8sC` targets, so it needs a replica number too |
 | sharon-k8s | 3 StatefulSets (6 + 4 + 2) | Keep them and their node placement. Set `spec.ordinals.start` to 0, 6 and 10, so numbers are 0-11. Needs Kubernetes 1.27+ |
 
 `imagePullPolicy: Always` stays on every container.
 
-**Upgrade:** applying the new gke/local manifest does not remove the old `Deployment`. It must be deleted once by hand,
+**Upgrade:** applying the new gke/local manifest does not remove the old `Deployment`. The same goes for `l8collector-admission`. They must be deleted once by hand,
 otherwise both run. In sharon-k8s, medium and small pods get new names, so they also get new volumes.
 
 ## 5. Impact
@@ -115,7 +116,7 @@ otherwise both run. In sharon-k8s, medium and small pods get new names, so they 
 |---|---|
 | l8pollaris | Sync loop; round robin removed from the Targets service |
 | l8collector | Start list, idempotent start, release, reporting what is running |
-| probler | Collector `main.go`, 3 manifests, vendor update |
+| probler | Collector and adcon `main.go`, `run-demo.sh`, 3 manifests, vendor update |
 | l8bus, l8types, l8orm, l8utils | None |
 
 **Other projects:** l8stocks, l8vendingmachine and l8rubi also use these libraries. When they update l8pollaris, their
@@ -171,6 +172,8 @@ one sync, so the duplicate paging and round robin code is removed.
 
 ### Phase 3: probler
 - `prob/collector/main.go`: call `SetReplicaFromHostname` before `nic.Start()`, and exit with an error if it fails.
+- `prob/adcon/main.go`: the same.
+- `run-demo.sh` starts the collector with `local`, which makes it replica 0, because the demo has no StatefulSet.
 - The manifest changes in section 4.
 - Check that the sharon-k8s cluster runs Kubernetes 1.27 or later before changing its manifest.
 

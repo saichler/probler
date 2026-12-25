@@ -17,6 +17,7 @@ package main
 
 import (
 	"fmt"
+	"github.com/saichler/l8bus/go/overlay/health"
 	"github.com/saichler/l8bus/go/overlay/vnic"
 	"github.com/saichler/l8collector/go/collector/common"
 	"github.com/saichler/l8collector/go/collector/service"
@@ -82,6 +83,11 @@ var k8sPrimeObjectLinkIDs = []string{
 func main() {
 	common.SmoothFirstCollection = true
 	res := common2.CreateResources("admission")
+	// The Targets service gives K8sC targets to this collector by its replica number.
+	if err := health.SetReplicaFromHostname(res); err != nil {
+		fmt.Println("l8collector-admission cannot start: " + err.Error())
+		os.Exit(1)
+	}
 	ifs.SetNetworkMode(ifs.NETWORK_K8s)
 	nic := vnic.NewVirtualNetworkInterface(res, nil)
 	nic.Start()

@@ -335,6 +335,9 @@ metadata:
     app: probler-collector
 spec:
   serviceName: probler-collector-large
+  # Replica numbers are 0-11 over the 3 StatefulSets (needs Kubernetes 1.27)
+  ordinals:
+    start: 0
   replicas: 6
   selector:
     matchLabels:
@@ -400,6 +403,9 @@ metadata:
     app: probler-collector
 spec:
   serviceName: probler-collector-medium
+  # Replica numbers are 0-11 over the 3 StatefulSets (needs Kubernetes 1.27)
+  ordinals:
+    start: 6
   replicas: 4
   selector:
     matchLabels:
@@ -465,6 +471,9 @@ metadata:
     app: probler-collector
 spec:
   serviceName: probler-collector-small
+  # Replica numbers are 0-11 over the 3 StatefulSets (needs Kubernetes 1.27)
+  ordinals:
+    start: 10
   replicas: 2
   selector:
     matchLabels:

@@ -16,6 +16,10 @@
 package main
 
 import (
+	"fmt"
+	"os"
+
+	"github.com/saichler/l8bus/go/overlay/health"
 	"github.com/saichler/l8bus/go/overlay/vnic"
 	"github.com/saichler/l8collector/go/collector/common"
 	"github.com/saichler/l8collector/go/collector/service"
@@ -27,6 +31,15 @@ import (
 func main() {
 	common.SmoothFirstCollection = true
 	res := common2.CreateResources("collector")
+	// The Targets service gives targets to a collector by its replica number, so
+	// without one it would poll nothing. "local" is for the demo, which runs one
+	// collector and no StatefulSet.
+	if len(os.Args) > 1 && os.Args[1] == "local" {
+		res.SysConfig().Replica = "0"
+	} else if err := health.SetReplicaFromHostname(res); err != nil {
+		fmt.Println("probler-collector cannot start: " + err.Error())
+		os.Exit(1)
+	}
 	ifs.SetNetworkMode(ifs.NETWORK_K8s)
 	nic := vnic.NewVirtualNetworkInterface(res, nil)
 	nic.Start()

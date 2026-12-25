@@ -14,7 +14,7 @@ if [ -z "$1" ]; then
   sleep 5
   nohup ./orm_demo local &
   nohup ./alarms_demo &
-  nohup ./collector_demo &
+  nohup ./collector_demo local &
   nohup ./parser_demo &
   nohup ./box_demo &
   nohup ./k8s_demo &
