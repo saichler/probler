@@ -363,6 +363,7 @@ metadata:
 spec:
   serviceName: probler-orm
   replicas: 1
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       app: probler-orm
@@ -422,6 +423,7 @@ metadata:
 spec:
   serviceName: probler-chat-orm
   replicas: 3
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       app: probler-chat-orm
@@ -486,6 +488,7 @@ metadata:
 spec:
   serviceName: probler-chat
   replicas: 3
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       app: probler-chat
@@ -598,6 +601,7 @@ metadata:
 spec:
   serviceName: probler-chat-router
   replicas: 3
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       app: probler-chat-router
@@ -687,6 +691,7 @@ metadata:
 spec:
   serviceName: probler-chat-users
   replicas: 3
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       app: probler-chat-users
@@ -751,6 +756,7 @@ metadata:
 spec:
   serviceName: probler-chat-agent
   replicas: 3
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       app: probler-chat-agent
@@ -827,6 +833,7 @@ metadata:
 spec:
   serviceName: probler-alarms
   replicas: 1
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       app: probler-alarms
@@ -996,6 +1003,7 @@ metadata:
 spec:
   serviceName: probler-topo
   replicas: 0
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       app: probler-topo
@@ -1401,6 +1409,7 @@ metadata:
 spec:
   serviceName: l8collector-admission
   replicas: 1
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       app: l8collector-admission
