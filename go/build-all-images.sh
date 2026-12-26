@@ -52,7 +52,7 @@ echo "*** Tag: ${TAG} | Architecture: ${ARCH:-amd64 + arm64} | Parallel: ${PARAL
 # Portable to bash 3.2 (macOS): no associative arrays, no `wait -n`.
 # Each job writes its exit code to <dir>.rc; the main loop polls for those.
 # Every build (sequential too) runs in the background with its output in a log,
-# so a watchdog can see it: when a `go mod tidy` step has started but not
+# so a watchdog can see it: when a `go mod tidy` or `go get` step has started but not
 # finished and the log has not grown for STALL_TIMEOUT seconds, the build's
 # whole process tree is killed and the build restarted, up to MAX_RESTARTS times.
 STALL_TIMEOUT="${STALL_TIMEOUT:-30}"
@@ -86,10 +86,10 @@ current_step() {
     echo "${step:-starting}"
 }
 
-# True if a `go mod tidy` step (one per platform) has started but not finished.
+# True if a `go mod tidy` or `go get` step (one per platform) has started but not finished.
 tidy_pending() {
     local id
-    for id in $(grep -E '^#[0-9]+ \[[^]]+\] RUN .*go mod tidy' "$1" 2>/dev/null | awk '{print $1}' | sort -u); do
+    for id in $(grep -E '^#[0-9]+ \[[^]]+\] RUN .*go (mod tidy|get )' "$1" 2>/dev/null | awk '{print $1}' | sort -u); do
         grep -qE "^$id (DONE|ERROR|CANCELED)" "$1" || return 0
     done
     return 1
@@ -180,7 +180,7 @@ finish() {  # $1 = index, $2 = OK | FAILED, $3 = note
     event "  $(printf '%-7s' "$2") ${NAME}  ($(fmt_time $((SECONDS - STARTED[$1])))$3)"
 }
 
-echo "*** Stall watchdog: restart a build whose go mod tidy is silent for ${STALL_TIMEOUT}s (max ${MAX_RESTARTS} restarts) ***"
+echo "*** Stall watchdog: restart a build whose go mod tidy or go get is silent for ${STALL_TIMEOUT}s (max ${MAX_RESTARTS} restarts) ***"
 
 while [ "$DONE_COUNT" -lt "$N" ]; do
     RUNNING=0
@@ -209,11 +209,11 @@ while [ "$DONE_COUNT" -lt "$N" ]; do
             RESTARTS[i]=$((RESTARTS[i] + 1))
             mv "$LOG" "$LOG_DIR/$DIR.stalled-${RESTARTS[i]}.log"
             if [ "${RESTARTS[i]}" -le "$MAX_RESTARTS" ]; then
-                event "  STALL   ${NAME}  go mod tidy silent for ${STALL_TIMEOUT}s, killed; restart ${RESTARTS[i]}/${MAX_RESTARTS}"
+                event "  STALL   ${NAME}  go fetch silent for ${STALL_TIMEOUT}s, killed; restart ${RESTARTS[i]}/${MAX_RESTARTS}"
                 launch "$i"
                 RUNNING=$((RUNNING + 1))
             else
-                finish "$i" FAILED ", go mod tidy stalled $((RESTARTS[i])) times, see $LOG_DIR/$DIR.stalled-*.log"
+                finish "$i" FAILED ", go fetch stalled $((RESTARTS[i])) times, see $LOG_DIR/$DIR.stalled-*.log"
             fi
             continue
         fi
