@@ -14,7 +14,7 @@ KIND_CONFIG="kind-cluster.yaml"
 NODES="${NODES:-1}"
 case "${NODES}" in [1-9]) ;; *) echo "NODES=${NODES}: expected 1 to 9"; exit 1 ;; esac
 # The services that run on every node.
-PER_NODE="probler-vnet probler-logs probler-box probler-gpu probler-k8s probler-webui2 probler-log-agent"
+PER_NODE="probler-vnet probler-logs probler-box probler-gpu probler-k8s probler-webui2 probler-log-agent probler-chat-users"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 # Install KIND if not present

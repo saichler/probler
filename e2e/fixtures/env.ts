@@ -92,7 +92,7 @@ export const ENV = {
     apiTimeoutMs: Number(env('PROBLER_API_TIMEOUT_MS', '30000'))
 };
 
+/** The path of an endpoint: the client's baseURL says on which node. */
 export function apiUrl(endpoint: string): string {
-    const path = endpoint.startsWith(ENV.apiPrefix) ? endpoint : ENV.apiPrefix + endpoint;
-    return ENV.baseURL + path;
+    return endpoint.startsWith(ENV.apiPrefix) ? endpoint : ENV.apiPrefix + endpoint;
 }

@@ -2,7 +2,7 @@
 © 2025 Sharon Aicler (saichler@gmail.com)
 Layer 8 Ecosystem is licensed under the Apache License, Version 2.0.
 */
-// Every node sends to the same leader (plans/elected-leader-routing.md, L1-L3), on a
+// Every node sends to the same leader (plans/elected-leader-routing.md, L1-L4), on a
 // cluster where each node has its own vnet, inventory services and web UI.
 // Run with `npm run test:leader`.
 
@@ -10,6 +10,7 @@ import { test, expect } from '@playwright/test';
 import { Api } from '../../fixtures/api';
 import { crashPod, replicasOf, scaleAll, statefulSets } from '../../fixtures/kube';
 import { INVENTORIES, NODES, devicesThrough, everyNodeShowsAll, expectedDevices } from '../../fixtures/nodes';
+import { PRESENCE_ROUND, presenceIsRight } from '../../fixtures/presence';
 
 const MINUTE = 60_000;
 /** Time for the services to start and for the collectors to poll every device again. */
@@ -17,11 +18,13 @@ const FILL = 10 * MINUTE;
 /** The order in which the vnets hear about the services differs per start, so L1 starts more than once. */
 const STARTS = 3;
 const WEB = 'probler-webui2';
+/** Its services ChatStat and ChatGroup are in one service group, so they have one elected leader. */
+const GROUPED = 'probler-chat-users';
 
 let expected: Awaited<ReturnType<typeof expectedDevices>>;
 
 test.beforeAll(async () => {
-    for (const name of ['probler-vnet', 'probler-box', 'probler-gpu', 'probler-webui2']) {
+    for (const name of ['probler-vnet', 'probler-box', 'probler-gpu', 'probler-webui2', GROUPED]) {
         expect(replicasOf(name), `${name} does not run on every node: use NODES=3 k8s/kind-start.sh`).toBe(NODES.length);
     }
     const api = await Api.login();
@@ -66,3 +69,14 @@ for (const name of ['probler-box', 'probler-gpu']) {
         }
     });
 }
+
+// Users report their presence to the leader of ChatStat, and the leader elected by the group sets a user it no
+// longer hears from to offline. Both only work together when every vnet sends to the elected leader.
+test('L4: the leader of a service group is the leader of its services: the chat shows who is online', async ({ browser }) => {
+    test.setTimeout(2 * PRESENCE_ROUND + NODES.length * 5 * MINUTE);
+    await test.step('first leader', () => presenceIsRight(browser, NODES[0]));
+    await test.step(`crash every ${GROUPED}, so also the leader`, async () => {
+        for (let i = 0; i < NODES.length; i++) await crashPod(`${GROUPED}-${i}`);
+        await presenceIsRight(browser, NODES[1]);
+    });
+});

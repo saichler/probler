@@ -188,10 +188,10 @@ export class Chat {
 }
 
 /** A page signed in as another account, in its own browser context. */
-export async function openUserPage(browser: Browser, user: string, pass: string, mobile = false):
+export async function openUserPage(browser: Browser, user: string, pass: string, mobile = false, baseURL = ENV.baseURL):
     Promise<{ page: Page; close: () => Promise<void> }> {
-    const api = await Api.login(user, pass);
-    const context = await browser.newContext({ baseURL: ENV.baseURL, ignoreHTTPSErrors: true });
+    const api = await Api.login(user, pass, baseURL);
+    const context = await browser.newContext({ baseURL, ignoreHTTPSErrors: true });
     await seedSession(context, api.token, user);
     const page = await context.newPage();
     await page.goto(mobile ? ENV.mobileShell : ENV.desktopShell);
@@ -208,9 +208,11 @@ export async function createConversation(api: Api, me: string, peerUserId: strin
     const conversationId = randomUUID();
     const peerKey = peerUserId < me ? `${peerUserId}|${me}` : `${me}|${peerUserId}`;
     await api.post('/81/ChatConv', { conversationId, peerKind: 1, peerKey, title });
-    await expect.poll(async () =>
-        (await api.query('/81/ChatConv', `select * from ChatConversation where conversationId=${conversationId}`)).list.length,
-    { message: `conversation "${title}" was never created`, timeout: 30_000 }).toBe(1);
+    // Until its owner has it, the server refuses a query for it.
+    await expect.poll(async () => {
+        const r = await api.send('GET', '/81/ChatConv', { text: `select * from ChatConversation where conversationId=${conversationId}` });
+        return r.status === 200 ? (r.json?.list ?? []).length : r.text;
+    }, { message: `conversation "${title}" was never created`, timeout: 30_000 }).toBe(1);
     return conversationId;
 }
 
