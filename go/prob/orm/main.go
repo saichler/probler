@@ -26,7 +26,12 @@ import (
 	"time"
 )
 
+// syncIntervalEnv sets how often each collector gets the list of all its targets,
+// as a Go duration such as "10s". When it is not set, it is every 3 minutes.
+const syncIntervalEnv = "TARGETS_SYNC_INTERVAL"
+
 func main() {
+	setSyncInterval()
 	res := common.CreateResources("orm")
 	ifs.SetNetworkMode(ifs.NETWORK_K8s)
 	nic := vnic.NewVirtualNetworkInterface(res, nil)
@@ -47,6 +52,24 @@ func main() {
 
 	//targets.Activate("admin", "admin", nic)
 	common.WaitForSignal(res)
+}
+
+// setSyncInterval must be called before the targets are activated. A value that is
+// not a positive duration ends the process, so a typo cannot go unnoticed.
+func setSyncInterval() {
+	value, ok := os.LookupEnv(syncIntervalEnv)
+	if !ok {
+		return
+	}
+	interval, err := time.ParseDuration(value)
+	if err != nil {
+		panic(syncIntervalEnv + ": " + err.Error())
+	}
+	if interval <= 0 {
+		panic(syncIntervalEnv + ": " + value + " is not a positive duration")
+	}
+	targets.SyncInterval = interval
+	fmt.Println("Targets: each collector gets its list every", interval)
 }
 
 func startDb(nic ifs.IVNic) {

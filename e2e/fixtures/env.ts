@@ -17,9 +17,8 @@ function env(name: string, fallback: string): string {
 
 /** The LLM profile and the time one Tanto answer may take, per server. */
 const LLM_SERVERS: Record<string, { profileId: string; answerTimeoutMs: number }> = {
-    // vLLM generates about 10 tokens/s, llama.cpp about 54.
-    vllm: { profileId: 'vllm', answerTimeoutMs: 600_000 },
-    llamacpp: { profileId: 'llamacpp', answerTimeoutMs: 240_000 }
+    // The default profile of probler.json: DeepSeek V4 Flash on llama.cpp.
+    default: { profileId: 'default', answerTimeoutMs: 240_000 }
 };
 
 function llmServer(name: string): { name: string; profileId: string; answerTimeoutMs: number } {
@@ -84,10 +83,10 @@ export const ENV = {
     portals: ['/k8s-explorer.html'],
 
     /**
-     * Which test-llm.dev server the Tanto answer specs use: 'vllm' (default) or
-     * 'llamacpp'. Each is an LLM profile of the same id in probler.json.
+     * Which LLM profile of probler.json the Tanto answer specs use. An unknown
+     * name throws.
      */
-    llm: llmServer(env('PROBLER_LLM', 'vllm')),
+    llm: llmServer(env('PROBLER_LLM', 'default')),
 
     /** How long a freshly-restarted cluster is given to answer. */
     apiTimeoutMs: Number(env('PROBLER_API_TIMEOUT_MS', '30000'))

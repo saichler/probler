@@ -442,6 +442,9 @@ spec:
           image: registry.layer-8.dev:44443/probler/probler-orm:latest
           imagePullPolicy: Always
           env:
+            # Only here, so the e2e tests are fast. The default is 3 minutes.
+            - name: TARGETS_SYNC_INTERVAL
+              value: "10s"
             - name: NODE_IP
               valueFrom:
                 fieldRef:

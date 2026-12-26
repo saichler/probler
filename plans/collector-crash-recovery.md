@@ -1,6 +1,15 @@
 # Collector crash recovery: aggregated target starts every 3 minutes
 
-**Status: approved. Phases 1 (l8collector, `27dce76`), 2 (l8pollaris, `e65c2b9`) and 3 (probler) are done and pushed. Nothing is deployed. Phases 4-6 are not started.**
+**Status: the code of phases 1-3 is done and pushed, and the images are built and pushed. Not deployed to a live cluster.**
+
+- Phase 4: the vendor folder is not updated. It must be updated together with the `/var/loader.so` plugin, and affects only the local demo.
+- Phase 5: the specs are written: E1-E6 and E8 in `04-collector-recovery`, the Targets page actions in `05-target-actions` (desktop and
+  mobile), E7 in `06-vnet-restart`. The interval is configurable with `TARGETS_SYNC_INTERVAL` on `probler-orm` (3 minutes by default, 10s in KIND).
+- Phase 6: on 2026-12-25 every `npm test` spec passed, five of them in a rerun on a new cluster. E1-E6 passed in one run and E7 in another, with
+  the 3-minute interval, on earlier images. **Open:** E8 never passed in
+  a full run, and there is no complete run of the stack specs with the 10-second interval; it was stopped before the end.
+- Known limits: after scaling collectors down, the targets of the removed replicas wait until the Targets service restarts. After a vnet
+  restart the services are not announced again, so the web API and the parser are unreachable by name until each service restarts (l8services).
 
 ## 1. Goal
 
@@ -102,7 +111,7 @@ cannot stop polling.
 |---|---|---|
 | kind, baremetal | StatefulSet | None |
 | gke, local | Deployment, 12 | StatefulSet, 12, with `serviceName`. Same volumes |
-| gke, local: `l8collector-admission` | Deployment, 1 | StatefulSet, 1, with `serviceName`. It gets `K8sC` targets, so it needs a replica number too |
+| gke, local: `l8collector-admission` | Deployment, 1 | StatefulSet, 1, with `serviceName`. `K8sC` targets of the database go to it, so it needs a replica number too. The usual Kubernetes targets are not in the database: adcon starts them itself |
 | sharon-k8s | 3 StatefulSets (6 + 4 + 2) | Keep them and their node placement. Set `spec.ordinals.start` to 0, 6 and 10, so numbers are 0-11. Needs Kubernetes 1.27+ |
 
 `imagePullPolicy: Always` stays on every container.
@@ -198,12 +207,12 @@ Setup: scale collectors to 3. Teardown, also after a failure: restore the replic
 | E3 | Idempotent | After 3 more lists on each collector, there is no new start |
 | E4 | No collectors: scale to 0, start all, scale back to 3 | The `probler-orm` pod does not restart, every target is polled once, and the devices show as up in the inventory |
 | E5 | Restart the Targets service (the `probler-orm` pod) | No target is stopped, released or started again |
-| E6 | Stop one target, then stop all | Polling stops and does not return in the next 2 lists |
-| E7 | Reconnect: restart the vnet pod, so every collector reconnects with the same UUID | All 3 collectors are back in health with their replica number, and 10 minutes later every target is still polled by exactly one collector |
+| E6 | Stop one target, then stop all | Polling stops and does not return in the next 2 lists, or 2 intervals when all are stopped, because then no list is sent |
+| E7 | Reconnect: restart the vnet pod, so every collector reconnects with the same UUID | All 3 collectors are back in health with their replica number, and after at least 4 more lists every target is still polled by exactly one collector |
 | E8 | Kubernetes targets of adcon | None are stopped or started again during E1-E7 |
 
 - Tests wait for events in the logs, not for fixed times (`npm run lint:sleep` must pass).
-- They use the real 3-minute interval. Expect the spec to take at least 30 minutes, so it stays out of `npm test`.
+- They wait for the real lists, at the interval that is deployed (10 seconds in KIND). They crash pods, so they stay out of `npm test`.
 - **Prove the test works:** run E2 first with the new collector and the **old `probler-orm` image**, which sends no lists. It must fail because
   the crashed collector's targets do not start again. With the old collector it would fail only because the log lines are missing.
 - Add the spec to the stack line in `e2e/README.md`.

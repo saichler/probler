@@ -50,11 +50,36 @@ export async function crashPod(name: string): Promise<void> {
     await waitReady(name, (p) => (p.status.containerStatuses?.[0]?.restartCount ?? 0) > status.restartCount);
 }
 
+export function scale(statefulSet: string, replicas: number): void {
+    kubectl(['scale', `statefulset/${statefulSet}`, `--replicas=${replicas}`]);
+    kubectl(['rollout', 'status', `statefulset/${statefulSet}`, '--timeout=240s']);
+}
+
 export function scaleChat(replicas: number): void {
-    kubectl(['scale', 'statefulset/probler-chat', `--replicas=${replicas}`]);
-    kubectl(['rollout', 'status', 'statefulset/probler-chat', '--timeout=240s']);
+    scale('probler-chat', replicas);
+}
+
+export function replicasOf(statefulSet: string): number {
+    return Number(kubectl(['get', 'statefulset', statefulSet, '-o', 'jsonpath={.spec.replicas}']));
+}
+
+/** Identifies the running process of a pod: it changes when the pod is replaced or its container restarts. */
+export function processOf(name: string): string {
+    const p = pod(name);
+    expect(p, `there is no pod ${name}`).toBeTruthy();
+    return p!.status.containerStatuses?.[0]?.containerID ?? '';
 }
 
 export async function waitPodGone(name: string): Promise<void> {
     await expect.poll(() => pod(name) === null, { message: `${name} never ended`, timeout: 120_000, intervals: [1000] }).toBe(true);
+}
+
+/** Restarts these StatefulSets at the same time and waits until they are ready. */
+export function restartAll(statefulSets: string[]): void {
+    kubectl(['rollout', 'restart', ...statefulSets.map((s) => `statefulset/${s}`)]);
+    for (const s of statefulSets) kubectl(['rollout', 'status', `statefulset/${s}`, '--timeout=240s']);
+}
+
+export function statefulSets(): string[] {
+    return kubectl(['get', 'statefulsets', '-o', 'jsonpath={.items[*].metadata.name}']).split(' ');
 }
