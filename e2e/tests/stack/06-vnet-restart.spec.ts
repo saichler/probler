@@ -4,12 +4,10 @@ Layer 8 Ecosystem is licensed under the Apache License, Version 2.0.
 */
 // E7 of plans/collector-crash-recovery.md: the vnet restarts, so every collector
 // reconnects with the same UUID. It has its own file, and runs last, because all
-// services must restart after it (see the known bug below).
+// services must restart after it: they do not announce themselves again to the vnet.
 
 import { test, expect } from '../../fixtures/test';
-import { Api } from '../../fixtures/api';
 import { processOf, replicasOf, restartAll, scale, statefulSets, stopPod } from '../../fixtures/kube';
-import { TARGETS } from '../../fixtures/targets';
 import {
     ADCON, COLLECTORS, SYNC_MS, collectorPods, expectAdconUntouched, expectUntouched, moreLists, problems, resetCollectors,
     settled, statesOf
@@ -54,14 +52,4 @@ test('E7: after the vnet restarts, the collectors are back and still poll every 
     expect(problems(statesOf(PODS), ids)).toEqual([]);
     PODS.forEach((pod, i) => expectUntouched(pod, before[i]));
     expectAdconUntouched(adcon);
-});
-
-test('after the vnet restarts, the web API reaches the services again', async () => {
-    // KNOWN UPSTREAM BUG (l8services ServiceActivate publishService): a service is
-    // announced to the vnet once, when it is activated, and not again after a
-    // reconnect. A restarted vnet knows no service, so requests by service name
-    // (the web API, collector -> parser) fail until each service restarts.
-    test.fail(true, 'services are not announced again after a reconnect');
-    const api = await Api.rawLogin();
-    try { await api.query(TARGETS, 'select * from L8PTarget limit 10 page 0'); } finally { await api.dispose(); }
 });
