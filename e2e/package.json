@@ -10,6 +10,7 @@
     "test:mobile": "playwright test tests/mobile",
     "test:smoke": "playwright test --grep @smoke",
     "test:stack": "playwright test --config playwright.stack.config.ts",
+    "test:leader": "NODES=3 ../k8s/kind-start.sh && playwright test --config playwright.leader.config.ts",
     "test:headed": "playwright test --headed",
     "report": "playwright show-report",
     "lint:scratch": "test -z \"$(find tests -name 'zzz-*')\" || (echo 'scratch specs left behind:'; find tests -name 'zzz-*'; exit 1)",

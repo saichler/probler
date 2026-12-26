@@ -25,6 +25,7 @@ npm test                           # desktop + mobile
 npm run test:desktop | test:mobile | test:smoke
 npm run test:stack                 # chat pod restart/crash/loss/rebalance, stored data, token; alone, ~2h
                                    # and collector crash recovery (04-collector-recovery)
+npm run test:leader                # one leader on every node; creates its own 3-node cluster (kind-stop.sh first)
 npm run lint:sleep && npm run lint:scratch
 
 # 4. tear down (also stops the simulator unless KEEP_SIM=1)

@@ -9,6 +9,12 @@ CLUSTER_NAME="probler"
 # which is how one project's pods end up inside another's cluster.
 KUBECTL=(kubectl --context "kind-${CLUSTER_NAME}")
 KIND_CONFIG="kind-cluster.yaml"
+# NODES=3 makes a cluster like the live one: every node has its own vnet, inventory
+# services and web UI (on localhost ports 2443, 2444, ...).
+NODES="${NODES:-1}"
+case "${NODES}" in [1-9]) ;; *) echo "NODES=${NODES}: expected 1 to 9"; exit 1 ;; esac
+# The services that run on every node.
+PER_NODE="probler-vnet probler-logs probler-box probler-gpu probler-k8s probler-webui2 probler-log-agent"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 # Install KIND if not present
@@ -57,18 +63,43 @@ nodes:
         hostPort: 4443
         protocol: TCP
 EOF
+for ((n = 1; n < NODES; n++)); do
+  cat >> "${SCRIPT_DIR}/${KIND_CONFIG}" <<EOF
+  - role: worker
+    extraPortMappings:
+      - containerPort: 2443
+        hostPort: $((2443 + n))
+        protocol: TCP
+EOF
+done
 
-echo "Creating KIND cluster '${CLUSTER_NAME}' (single node)..."
+echo "Creating KIND cluster '${CLUSTER_NAME}' (${NODES} node(s))..."
 kind create cluster --name "${CLUSTER_NAME}" --config "${SCRIPT_DIR}/${KIND_CONFIG}"
 
 echo "Waiting for nodes to be Ready..."
 "${KUBECTL[@]}" wait --for=condition=Ready nodes --all --timeout=120s
+if [ "${NODES}" -gt 1 ]; then
+  # Only a one-node cluster has its control plane open for pods.
+  "${KUBECTL[@]}" taint nodes "${CLUSTER_NAME}-control-plane" node-role.kubernetes.io/control-plane:NoSchedule-
+  # The vnet reads the node's interfaces once, when it starts, to know which pods
+  # are on its own node. A new KIND node has no pod interface yet, so add one.
+  "${KUBECTL[@]}" get nodes -o jsonpath='{range .items[*]}{.metadata.name} {.spec.podCIDR}{"\n"}{end}' |
+    while read -r node cidr; do
+      docker exec "${node}" sh -c "ip link add podnet type bridge && ip addr add ${cidr%.*}.1/32 dev podnet && ip link set podnet up" </dev/null
+    done
+fi
 
 # Phase boundaries come from the manifest itself (not fixed line numbers, which
 # break on every edit): phase 1 ends before the parser, phase 2 before the
 # admission controller (its "# l8collector-admission" marker). Other
 # ServiceAccounts (e.g. the chat router's) belong to phase 2.
-MANIFEST="${SCRIPT_DIR}/probler-kind.yaml"
+MANIFEST="$(mktemp)"
+trap 'rm -f "${MANIFEST}"' EXIT
+awk -v nodes="${NODES}" -v list="${PER_NODE}" '
+  BEGIN { split(list, names, " "); for (i in names) each[names[i]] = 1 }
+  /^  serviceName: / { current = $2 }
+  /^  replicas: / && (current in each) { print "  replicas: " nodes; next }
+  { print }' "${SCRIPT_DIR}/probler-kind.yaml" > "${MANIFEST}"
 PHASE1_END=$(( $(grep -n '^# probler-parser' "${MANIFEST}" | head -1 | cut -d: -f1) - 1 ))
 PHASE2_END=$(( $(grep -n '^# l8collector-admission' "${MANIFEST}" | head -1 | cut -d: -f1) - 1 ))
 

@@ -33,9 +33,9 @@ export class Api {
      * asserted on its own by 16-api-contract's test.fail(), so the rest of the
      * suite exercises the UI rather than that one upstream bug.
      */
-    static async login(user = ENV.user, pass = ENV.pass): Promise<Api> {
+    static async login(user = ENV.user, pass = ENV.pass, baseURL = ENV.baseURL): Promise<Api> {
         for (let attempt = 0; attempt < 12; attempt++) {
-            const api = await Api.rawLogin(user, pass);
+            const api = await Api.rawLogin(user, pass, baseURL);
             if (!(await sessionCollides(api))) return api;
             await api.dispose();
         }
@@ -43,9 +43,9 @@ export class Api {
     }
 
     /** Authenticates and returns a client. Throws on bad credentials. */
-    static async rawLogin(user = ENV.user, pass = ENV.pass): Promise<Api> {
+    static async rawLogin(user = ENV.user, pass = ENV.pass, baseURL = ENV.baseURL): Promise<Api> {
         const ctx = await request.newContext({
-            baseURL: ENV.baseURL,
+            baseURL,
             ignoreHTTPSErrors: true,
             timeout: ENV.apiTimeoutMs
         });

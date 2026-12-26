@@ -26,6 +26,7 @@ metadata:
 spec:
   serviceName: probler-vnet
   replicas: 1
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       app: probler-vnet
@@ -34,6 +35,14 @@ spec:
       labels:
         app: probler-vnet
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: probler-vnet
+              topologyKey: kubernetes.io/hostname
       hostNetwork: true
       containers:
         - name: probler-vnet
@@ -72,6 +81,7 @@ metadata:
 spec:
   serviceName: probler-logs
   replicas: 1
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       app: probler-logs
@@ -80,6 +90,14 @@ spec:
       labels:
         app: probler-logs
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: probler-logs
+              topologyKey: kubernetes.io/hostname
       hostNetwork: true
       containers:
         - name: probler-logs
@@ -236,6 +254,7 @@ metadata:
 spec:
   serviceName: probler-box
   replicas: 1
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       app: probler-box
@@ -244,6 +263,14 @@ spec:
       labels:
         app: probler-box
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: probler-box
+              topologyKey: kubernetes.io/hostname
       initContainers:
         # Wait for the vnet on this node before starting: services connect to
         # $NODE_IP and panic if the vnet does not answer their first requests.
@@ -295,6 +322,7 @@ metadata:
 spec:
   serviceName: probler-gpu
   replicas: 1
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       app: probler-gpu
@@ -303,6 +331,14 @@ spec:
       labels:
         app: probler-gpu
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: probler-gpu
+              topologyKey: kubernetes.io/hostname
       initContainers:
         # Wait for the vnet on this node before starting: services connect to
         # $NODE_IP and panic if the vnet does not answer their first requests.
@@ -354,6 +390,7 @@ metadata:
 spec:
   serviceName: probler-k8s
   replicas: 1
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       app: probler-k8s
@@ -362,6 +399,14 @@ spec:
       labels:
         app: probler-k8s
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: probler-k8s
+              topologyKey: kubernetes.io/hostname
       initContainers:
         # Wait for the vnet on this node before starting: services connect to
         # $NODE_IP and panic if the vnet does not answer their first requests.
@@ -953,6 +998,7 @@ metadata:
 spec:
   serviceName: probler-webui2
   replicas: 1
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       app: probler-webui2
@@ -961,6 +1007,14 @@ spec:
       labels:
         app: probler-webui2
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: probler-webui2
+              topologyKey: kubernetes.io/hostname
       hostNetwork: true
       initContainers:
         # Wait for the vnet on this node before starting: services connect to
@@ -1013,6 +1067,7 @@ metadata:
 spec:
   serviceName: probler-log-agent
   replicas: 1
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       app: probler-log-agent
@@ -1021,6 +1076,14 @@ spec:
       labels:
         app: probler-log-agent
     spec:
+      # Exactly one pod of this set per node.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: probler-log-agent
+              topologyKey: kubernetes.io/hostname
       initContainers:
         # Wait for the vnet on this node before starting: services connect to
         # $NODE_IP and panic if the vnet does not answer their first requests.

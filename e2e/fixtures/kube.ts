@@ -9,8 +9,6 @@ Layer 8 Ecosystem is licensed under the Apache License, Version 2.0.
 import { execFileSync } from 'child_process';
 import { expect } from '@playwright/test';
 
-const NODE = 'probler-control-plane';
-
 function run(cmd: string, args: string[], input?: string): string {
     return execFileSync(cmd, args, { encoding: 'utf8', input, timeout: 300_000, maxBuffer: 64 << 20 }).trim();
 }
@@ -19,7 +17,7 @@ export function kubectl(args: string[], input?: string): string {
     return run('kubectl', ['--context', 'kind-probler', '-n', 'probler', ...args], input);
 }
 
-interface Pod { metadata: { uid: string }; status: { containerStatuses?: { ready: boolean; restartCount: number; containerID: string }[] } }
+interface Pod { metadata: { uid: string }; spec: { nodeName: string }; status: { containerStatuses?: { ready: boolean; restartCount: number; containerID: string }[] } }
 
 function pod(name: string): Pod | null {
     const out = kubectl(['get', 'pod', name, '--ignore-not-found', '-o', 'json']);
@@ -42,11 +40,13 @@ export function stopPod(name: string): () => Promise<void> {
 
 /** Kills the pod's process (SIGKILL: nothing is flushed) and waits for its restart. */
 export async function crashPod(name: string): Promise<void> {
-    const status = pod(name)!.status.containerStatuses![0];
-    const pid = run('docker', ['exec', NODE, 'crictl', 'inspect', '-o', 'go-template', '--template', '{{.info.pid}}',
+    const before = pod(name)!;
+    const status = before.status.containerStatuses![0];
+    const node = before.spec.nodeName;
+    const pid = run('docker', ['exec', node, 'crictl', 'inspect', '-o', 'go-template', '--template', '{{.info.pid}}',
         status.containerID.split('//')[1]]);
     expect(pid).toMatch(/^[1-9][0-9]*$/);
-    run('docker', ['exec', NODE, 'kill', '-9', pid]);
+    run('docker', ['exec', node, 'kill', '-9', pid]);
     await waitReady(name, (p) => (p.status.containerStatuses?.[0]?.restartCount ?? 0) > status.restartCount);
 }
 
@@ -82,4 +82,13 @@ export function restartAll(statefulSets: string[]): void {
 
 export function statefulSets(): string[] {
     return kubectl(['get', 'statefulsets', '-o', 'jsonpath={.items[*].metadata.name}']).split(' ');
+}
+
+/** Scales these StatefulSets at the same time and waits until they are done. */
+export function scaleAll(replicas: Record<string, number>): void {
+    for (const [name, n] of Object.entries(replicas)) kubectl(['scale', `statefulset/${name}`, `--replicas=${n}`]);
+    for (const [name, n] of Object.entries(replicas)) {
+        if (n > 0) kubectl(['rollout', 'status', `statefulset/${name}`, '--timeout=280s']);
+        else kubectl(['wait', 'pod', '-l', `app=${name}`, '--for=delete', '--timeout=280s']);
+    }
 }
