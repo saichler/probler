@@ -339,6 +339,7 @@ spec:
   ordinals:
     start: 0
   replicas: 6
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       app: probler-collector
@@ -407,6 +408,7 @@ spec:
   ordinals:
     start: 6
   replicas: 4
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       app: probler-collector
@@ -475,6 +477,7 @@ spec:
   ordinals:
     start: 10
   replicas: 2
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       app: probler-collector

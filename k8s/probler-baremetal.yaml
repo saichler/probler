@@ -188,6 +188,7 @@ metadata:
 spec:
   serviceName: probler-collector
   replicas: 12
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       app: probler-collector
