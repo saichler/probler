@@ -9,9 +9,9 @@ CLUSTER_NAME="probler"
 # which is how one project's pods end up inside another's cluster.
 KUBECTL=(kubectl --context "kind-${CLUSTER_NAME}")
 KIND_CONFIG="kind-cluster.yaml"
-# NODES=3 makes a cluster like the live one: every node has its own vnet, inventory
+# The default, 3 nodes, is a cluster like the live one: every node has its own vnet, inventory
 # services and web UI (on localhost ports 2443, 2444, ...).
-NODES="${NODES:-1}"
+NODES="${NODES:-3}"
 case "${NODES}" in [1-9]) ;; *) echo "NODES=${NODES}: expected 1 to 9"; exit 1 ;; esac
 # The services that run on every node.
 PER_NODE="probler-vnet probler-logs probler-box probler-gpu probler-k8s probler-webui2 probler-log-agent probler-chat-users"
