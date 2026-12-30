@@ -8,7 +8,8 @@ Layer 8 Ecosystem is licensed under the Apache License, Version 2.0.
 
 import { test, expect, assertNoPageErrors } from '../../fixtures/test';
 import { ENV } from '../../fixtures/env';
-import { Chat, TANTO } from '../../pages/Chat';
+import { NODES } from '../../fixtures/nodes';
+import { Chat, TANTO, expectFileReachesPeer, expectTantoReadsFile } from '../../pages/Chat';
 
 const LIVE_TIMEOUT = 30_000;
 
@@ -41,6 +42,18 @@ test.describe('chat (mobile)', () => {
         await expect(chat.message(text).locator('.l8chat-msg-meta'), 'the message never left "sending"')
             .not.toContainText('sending', { timeout: LIVE_TIMEOUT });
         await chat.close();
+        assertNoPageErrors(consoleErrors);
+    });
+
+    test('Tanto reads an attached file and answers the request inside it', async ({ mobile, api, consoleErrors }) => {
+        test.setTimeout(ENV.llm.answerTimeoutMs + 60_000);
+        await expectTantoReadsFile(mobile, api, true);
+        await new Chat(mobile, true).close();
+        assertNoPageErrors(consoleErrors);
+    });
+
+    test('a member on another node downloads the files that were sent', async ({ mobile, api, browser, consoleErrors }) => {
+        await expectFileReachesPeer(browser, mobile, api, true, NODES.find((n) => n !== ENV.baseURL)!);
         assertNoPageErrors(consoleErrors);
     });
 });

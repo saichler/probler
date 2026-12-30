@@ -202,6 +202,24 @@ test('a graceful restart saves the read positions and keeps the conversation on 
     expect((await header(api, id))!.ownerPod, 'the pod did not reclaim its conversation').toBe(owner);
 });
 
+test('a file can still be downloaded after its chat pod restarts', async ({ api }) => {
+    test.setTimeout(8 * MINUTE);
+    const id = await createConversation(api, ENV.user, ENV.chatPeerUser, unique('file restart'));
+    const owner = (await header(api, id))!.ownerPod!;
+    const messageId = randomUUID();
+    const content = Buffer.from(`kept ${messageId}`).toString('base64');
+    await api.post(MSG, { messageId, conversationId: id, body: 'a file', attachments: [{ fileName: 'kept.txt', content }] });
+    const stored = async () => {
+        const r = await peer.send('GET', MSG,
+            { text: `select * from ChatMessage where conversationId=${id} and messageId=${messageId}` });
+        return r.status === 200 ? r.json?.list?.[0]?.attachments?.[0]?.content : r.text;
+    };
+    await expect.poll(stored, { message: 'the file is not stored', timeout: LIVE }).toBe(content);
+    await stopPod(owner)();
+    await expect.poll(stored, { message: 'the file is gone after the restart', timeout: 2 * MINUTE, intervals: [1000] }).toBe(content);
+    expect((await header(api, id))!.ownerPod, 'the pod did not reclaim its conversation').toBe(owner);
+});
+
 test('a crashed chat pod comes back with its conversations, members and messages', async ({ api }) => {
     test.setTimeout(8 * MINUTE);
     const id = await storedConversation(api, 'crash');

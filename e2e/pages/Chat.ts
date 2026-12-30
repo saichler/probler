@@ -11,6 +11,7 @@ Layer 8 Ecosystem is licensed under the Apache License, Version 2.0.
 
 import { Browser, Locator, Page, expect } from '@playwright/test';
 import { randomUUID } from 'crypto';
+import { readFileSync } from 'fs';
 import { Api } from '../fixtures/api';
 import { ENV } from '../fixtures/env';
 import { seedSession, waitForDesktopReady, waitForMobileReady } from '../fixtures/test';
@@ -158,10 +159,19 @@ export class Chat {
     // ---- attachments ----
 
     /** Attaches an in-memory file through the composer's paperclip and waits for its chip. */
-    async attach(name: string, content: string, mimeType = 'text/plain'): Promise<void> {
+    async attach(name: string, content: string | Buffer, mimeType = 'text/plain'): Promise<void> {
         await this.panel().locator('.l8chat-file-input').last().setInputFiles({ name, mimeType, buffer: Buffer.from(content) });
         await expect(this.panel().locator('.l8chat-composer-files .l8chat-chip', { hasText: name }),
-            `the attachment ${name} was not uploaded`).toBeVisible({ timeout: 30_000 });
+            `the attachment ${name} was not attached`).toBeVisible({ timeout: 30_000 });
+    }
+
+    /** Clicks Download on a file of the thread and returns the bytes the browser saved. */
+    async download(name: string | RegExp): Promise<Buffer> {
+        const chip = this.messages().locator('.l8chat-chip', { hasText: name }).last();
+        await expect(chip, `no message shows the file ${name}`).toBeVisible({ timeout: 30_000 });
+        const saved = this.page.waitForEvent('download');
+        await chip.locator('.l8chat-chip-action').click();
+        return readFileSync(await (await saved).path());
     }
 
     // ---- message copy button ----
@@ -225,6 +235,73 @@ export async function postMessages(api: Api, conversationId: string, bodies: str
         (await api.query('/81/ChatMsg',
             `select * from ChatMessage where conversationId=${conversationId} sort-by seq descending limit 50 page 0`)).list.length,
     { message: 'the messages never reached the conversation', timeout: 30_000 }).toBe(bodies.length);
+}
+
+/** The files of a message, with their content: a read of the message by its ID. */
+export async function messageFiles(api: Api, conversationId: string, messageId: string):
+    Promise<{ fileName: string; content?: string }[]> {
+    const list = (await api.query<{ attachments?: { fileName: string; content?: string }[] }>('/81/ChatMsg',
+        `select * from ChatMessage where conversationId=${conversationId} and messageId=${messageId}`)).list;
+    return list[0]?.attachments ?? [];
+}
+
+/**
+ * A member sends a text and a binary file in the browser; another member,
+ * signed in to the web server of another node, downloads the same bytes.
+ */
+export async function expectFileReachesPeer(browser: Browser, sender: Page, api: Api, mobile: boolean, node: string): Promise<void> {
+    const title = `files ${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
+    const text = 'line 1\nline 2 é\n';
+    const binary = Buffer.from(Array.from({ length: 1024 }, (_, i) => i % 256));
+    const mine = new Chat(sender, mobile);
+    const peer = await openUserPage(browser, ENV.chatPeerUser, ENV.chatPeerPass, mobile, node);
+    try {
+        await createConversation(api, ENV.user, ENV.chatPeerUser, title);
+        await mine.open();
+        await mine.openPeer(ENV.chatPeerName);
+        await mine.conversation(title).click();
+        await expect(mine.threadTitle()).toHaveText(title, { timeout: 30_000 });
+        await mine.attach('notes.txt', text);
+        await mine.attach('data.bin', binary, 'application/octet-stream');
+        await mine.send('two files');
+        await expect(mine.message('two files').locator('.l8chat-msg-meta'), 'the message never left "sending"')
+            .not.toContainText('sending', { timeout: 30_000 });
+
+        const theirs = new Chat(peer.page, mobile);
+        await theirs.open();
+        await theirs.openPeer(ENV.userName);
+        await theirs.conversation(title).click();
+        await expect(theirs.threadTitle()).toHaveText(title, { timeout: 30_000 });
+        expect((await theirs.download('notes.txt')).toString('utf8')).toBe(text);
+        expect((await theirs.download('data.bin')).equals(binary), 'the binary file is not the one that was sent').toBe(true);
+        await mine.close();
+    } finally {
+        await peer.close();
+    }
+}
+
+/** Tanto reads a file attached in the browser and answers the request inside it. */
+export async function expectTantoReadsFile(page: Page, api: Api, mobile: boolean): Promise<void> {
+    const devices = await api.total('/0/NCache', 'NetworkDevice');
+    expect(devices, 'the cluster has no network devices to count').toBeGreaterThan(0);
+    const title = `file ${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
+    await createAgentConversation(api, ENV.user, title, ENV.llm.profileId);
+
+    const chat = new Chat(page, mobile);
+    await chat.open();
+    await chat.peer(TANTO).click();
+    await expect(chat.conversation(title)).toBeVisible({ timeout: 30_000 });
+    await chat.conversation(title).click();
+    await expect(chat.threadTitle()).toHaveText(title, { timeout: 30_000 });
+    const answers = chat.panel().locator('.l8chat-msg-agent');
+    const before = await answers.count();
+
+    await chat.attach('request.txt', 'can you tell me how many network devices are there in the system? Answer with the number.\n');
+    await chat.send('can you read the attached file and do the request inside of it?');
+    await expect(answers, 'Tanto never answered').toHaveCount(before + 1, { timeout: ENV.llm.answerTimeoutMs });
+    const reply = (await answers.last().locator('.l8chat-msg-body').innerText()).trim();
+    expect(reply, `Tanto did not answer the file's request with the ${devices} network devices: ${reply}`)
+        .toMatch(new RegExp(`\\b${devices}\\b`));
 }
 
 // ---- Tanto conversations and LLM profiles (l8secure /79/LlmProf) ----

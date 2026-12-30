@@ -12,8 +12,10 @@ import { test, expect, assertNoPageErrors } from '../../fixtures/test';
 import { ENV } from '../../fixtures/env';
 import { Api } from '../../fixtures/api';
 import { DesktopNav } from '../../pages/DesktopNav';
+import { NODES } from '../../fixtures/nodes';
 import { Popup } from '../../pages/Popup';
-import { Chat, TANTO, createAgentConversation, createConversation, openUserPage, postMessages } from '../../pages/Chat';
+import { Chat, TANTO, createAgentConversation, createConversation, expectFileReachesPeer, expectTantoReadsFile, messageFiles,
+    openUserPage, postMessages } from '../../pages/Chat';
 
 // The server is chosen with PROBLER_LLM (fixtures/env.ts).
 const LLM_TIMEOUT = ENV.llm.answerTimeoutMs;
@@ -170,11 +172,7 @@ test.describe('chat bubble', () => {
         expect(reply.length, 'Tanto answered with an empty message').toBeGreaterThan(0);
         // The answer must come from the data, not a refusal: it names the count
         // the network devices table reports.
-        const devices = await api.total('/0/NCache', 'NetworkDevice');
-        expect(devices, 'the cluster has no network devices to count').toBeGreaterThan(0);
-        expect(reply, `Tanto's answer does not state the ${devices} network devices: ${reply}`)
-            .toMatch(new RegExp(`\\b${devices}\\b`));
-        await expect(chat.panel().locator('.l8chat-typing')).toBeHidden();
+        await expectTantoReadsFile(app, api, false);
         assertNoPageErrors(consoleErrors);
     });
 
@@ -235,6 +233,11 @@ test.describe('chat attachments', () => {
             .toMatch(new RegExp(`\\b${devices}\\b`));
         assertNoPageErrors(consoleErrors);
     });
+
+    test('a member on another node downloads the files that were sent', async ({ app, api, browser, consoleErrors }) => {
+        await expectFileReachesPeer(browser, app, api, false, NODES.find((n) => n !== ENV.baseURL)!);
+        assertNoPageErrors(consoleErrors);
+    });
 });
 
 test.describe('chat files from Tanto', () => {
@@ -264,12 +267,15 @@ test.describe('chat files from Tanto', () => {
         await expect(chip.locator('.l8chat-chip-action')).toHaveText('Download');
 
         // The attached file holds every device, one row each, under a header.
-        const reply = (await api.query<{ kind?: number | string; attachments?: { storagePath: string; fileName: string }[] }>('/81/ChatMsg',
+        const reply = (await api.query<{ messageId: string; attachments?: { content?: string }[] }>('/81/ChatMsg',
             `select * from ChatMessage where conversationId=${conversationId} sort-by seq descending limit 10 page 0`)).list
             .find((m) => (m.attachments || []).length > 0);
         expect(reply, 'the stored answer has no attachment').toBeTruthy();
-        const file = await api.put('/0/FileStore', { storagePath: reply!.attachments![0].storagePath });
-        const csv = Buffer.from(file.fileData, 'base64').toString('utf8').trim().split('\n');
+        expect(reply!.attachments![0].content, 'a page of messages carries the file').toBeFalsy();
+        const [file] = await messageFiles(api, conversationId, reply!.messageId);
+        const saved = await chat.download(/\.csv/);
+        expect(saved.equals(Buffer.from(file.content!, 'base64')), 'the browser saved another file').toBe(true);
+        const csv = saved.toString('utf8').trim().split('\n');
         expect(csv.length - 1, `the CSV has ${csv.length - 1} rows, not the ${devices} devices:\n${csv.slice(0, 3).join('\n')}`).toBe(devices);
         expect(csv[0], 'the CSV has no header row').toMatch(/[A-Za-z]/);
         assertNoPageErrors(consoleErrors);
