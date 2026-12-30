@@ -17,7 +17,7 @@ export function kubectl(args: string[], input?: string): string {
     return run('kubectl', ['--context', 'kind-probler', '-n', 'probler', ...args], input);
 }
 
-interface Pod { metadata: { uid: string }; spec: { nodeName: string }; status: { containerStatuses?: { ready: boolean; restartCount: number; containerID: string }[] } }
+interface Pod { metadata: { uid: string }; spec: { nodeName: string }; status: { hostIP: string; containerStatuses?: { ready: boolean; restartCount: number; containerID: string }[] } }
 
 function pod(name: string): Pod | null {
     const out = kubectl(['get', 'pod', name, '--ignore-not-found', '-o', 'json']);
@@ -91,4 +91,28 @@ export function scaleAll(replicas: Record<string, number>): void {
         if (n > 0) kubectl(['rollout', 'status', `statefulset/${name}`, '--timeout=280s']);
         else kubectl(['wait', 'pod', '-l', `app=${name}`, '--for=delete', '--timeout=280s']);
     }
+}
+
+export interface VnetPod { name: string; ip: string }
+
+/** The pods of a vnet StatefulSet (one on each node, on the node's own address), lowest IP first. */
+export function vnetPods(statefulSet: string): VnetPod[] {
+    const pods = JSON.parse(kubectl(['get', 'pods', '-l', `app=${statefulSet}`, '-o', 'json'])).items as (Pod & { metadata: { name: string } })[];
+    // Compared as text, as the discovery does.
+    return pods.map((p) => ({ name: p.metadata.name, ip: p.status.hostIP })).sort((a, b) => a.ip < b.ip ? -1 : 1);
+}
+
+/** The open connections between the vnets of different nodes, as "<from> -> <to>": one entry for each connection. */
+export function vnetConnections(port: number): string[] {
+    const nodes = JSON.parse(kubectl(['get', 'nodes', '-o', 'json'])).items as { metadata: { name: string }; status: { addresses: { type: string; address: string }[] } }[];
+    const ips = new Map(nodes.map((n) => [n.metadata.name, n.status.addresses.find((a) => a.type === 'InternalIP')!.address]));
+    const out: string[] = [];
+    for (const [node, ip] of ips) {
+        const lines = run('docker', ['exec', node, 'ss', '-tnH', 'state', 'established', `( dport = :${port} )`]);
+        for (const line of lines.split('\n').filter(Boolean)) {
+            const [from, to] = line.trim().split(/\s+/).slice(-2).map((a) => a.slice(0, a.lastIndexOf(':')));
+            if (from === ip && to !== ip && [...ips.values()].includes(to)) out.push(`${from} -> ${to}`);
+        }
+    }
+    return out.sort();
 }
