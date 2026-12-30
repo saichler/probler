@@ -109,13 +109,18 @@ export class Api {
 
     /** Runs an L8Query against a service endpoint (e.g. '/30/Employee'). */
     async query<T = Record<string, unknown>>(endpoint: string, text: string): Promise<QueryResult<T>> {
+        const json = await this.queryJson<Partial<QueryResult<T>>>(endpoint, text);
+        return { list: json.list || [], metadata: json.metadata };
+    }
+
+    /** The whole answer of a GET, for a service that does not answer with a list. */
+    async queryJson<T>(endpoint: string, text: string): Promise<T> {
         const body = encodeURIComponent(JSON.stringify({ text }));
         const res = await this.ctx.get(`${apiUrl(endpoint)}?body=${body}`, { headers: this.headers() });
         if (!res.ok()) {
             throw new Error(`GET ${endpoint} [${text}] -> HTTP ${res.status()} ${await res.text()}`);
         }
-        const json = await res.json();
-        return { list: json.list || [], metadata: json.metadata };
+        return res.json();
     }
 
     /** First page of a model, exactly as the table asks for it. */
