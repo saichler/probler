@@ -645,7 +645,7 @@
                 </div>
                 <div class="doc-card">
                     <h3>One-Command Local Cluster</h3>
-                    <p><code>k8s/kind-start.sh</code> starts simulated network and GPU devices, creates a KIND cluster, deploys and seeds it.</p>
+                    <p><code>kindctl</code> creates a KIND cluster, then <code>k8s/deploy-kind.sh</code> starts simulated devices, deploys and seeds it.</p>
                 </div>
             </div>
         </section>
@@ -952,7 +952,8 @@ go/build-all-images.sh</div>
                     <h3>Deploy Platform</h3>
                     <p>Choose your deployment method</p>
                     <div class="code-block"><span class="comment"># Local: simulators + KIND + deploy + seed</span>
-k8s/kind-start.sh
+kindctl start probler 3 0 --port 2443
+k8s/deploy-kind.sh
 
 <span class="comment"># Kubernetes (local / baremetal / gke)</span>
 <span class="command">kubectl apply</span> -f k8s/probler-local.yaml</div>

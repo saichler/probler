@@ -4,7 +4,7 @@
 set -e
 NET_ID="$(docker network inspect kind -f '{{.Id}}' 2>/dev/null || true)"
 if [ -z "${NET_ID}" ]; then
-  echo "docker network 'kind' not found yet (run again after kind-start)."
+  echo "docker network 'kind' not found yet (run again after kindctl start)."
   exit 1
 fi
 BR="br-${NET_ID:0:12}"

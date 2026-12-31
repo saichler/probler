@@ -28,7 +28,7 @@ run_stage() {
   local S=$1 OUT=$TANTO/results/s$1-chats5-lat1s-${TAG:-x}-$(date +%Y%m%d-%H%M)-loop
   mkdir -p "$OUT"
   log "stage $S: fresh cluster -> $OUT"
-  (cd "$K8S" && ./kind-stop.sh && ./kind-start.sh) > "$OUT/kind-refresh.log" 2>&1 || { log "stage $S: kind-start failed"; echo FAIL; return; }
+  (cd "$K8S" && ./sim-stop.sh && kindctl stop probler && kindctl start probler 3 0 --port 2443 && ./deploy-kind.sh) > "$OUT/kind-refresh.log" 2>&1 || { log "stage $S: cluster refresh failed"; echo FAIL; return; }
   curl -sf -m3 --cacert "$LLMSIM_CA" https://localhost:9080/health > /dev/null || { log "stage $S: llmsim is down"; echo FAIL; return; }
   (cd "$TANTO" && N=$S OUT=$OUT ./run-scale-test.sh seed > "$OUT/run-seed.log" 2>&1)
   (cd "$TANTO" && N=$S ./reprepare.sh > "$OUT/reprepare.log" 2>&1)

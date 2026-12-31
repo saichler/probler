@@ -134,7 +134,7 @@
                     <div class="feature-card">
                         <div class="feature-icon">🚀</div>
                         <h3>One-Command Local Cluster</h3>
-                        <p><code>k8s/kind-start.sh</code> starts 19 simulated network devices and 3 GPU servers, creates a KIND cluster, deploys every service and seeds the targets. One manifest per environment covers KIND, local, bare metal and GKE.</p>
+                        <p><code>kindctl</code> creates a KIND cluster, then <code>k8s/deploy-kind.sh</code> starts 19 simulated network devices and 3 GPU servers, deploys every service and seeds the targets. One manifest per environment covers KIND, local, bare metal and GKE.</p>
                     </div>
                 </div>
             </div>
@@ -539,7 +539,8 @@ go/build-all-images.sh
                             <p>Choose your deployment method</p>
                             <div class="code-block">
 <span class="comment"># Local: simulators + KIND + deploy + seed</span>
-k8s/kind-start.sh
+kindctl start probler 3 0 --port 2443
+k8s/deploy-kind.sh
 
 <span class="comment"># Kubernetes (local / baremetal / gke)</span>
 <span class="command">kubectl apply</span> -f k8s/probler-local.yaml

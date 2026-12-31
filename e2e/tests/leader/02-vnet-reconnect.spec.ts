@@ -21,7 +21,7 @@ for (const [name, port] of [['probler-logs', 27000], ['probler-vnet', 26000]] as
     test(`T2: after the ${name} with the lowest IP crashes, there is one connection per pair of vnets`, async () => {
         test.setTimeout(RECONNECT + STABLE + 5 * MINUTE);
         const pods = vnetPods(name);
-        expect(pods.length, `${name} does not run on every node: use NODES=3 k8s/kind-start.sh`).toBe(NODES.length);
+        expect(pods.length, `${name} does not run on every node: use a 3-node cluster`).toBe(NODES.length);
         // Each vnet connects once to every vnet with a lower IP.
         const onePerPair = pods.flatMap((from, i) => pods.slice(0, i).map((to) => `${from.ip} -> ${to.ip}`)).sort();
         expect(vnetConnections(port), 'the vnets are not connected before the crash').toEqual(onePerPair);

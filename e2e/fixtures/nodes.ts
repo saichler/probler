@@ -2,7 +2,7 @@
 © 2025 Sharon Aicler (saichler@gmail.com)
 Layer 8 Ecosystem is licensed under the Apache License, Version 2.0.
 */
-// The web UI of every node of the 3-node KIND cluster (NODES=3 k8s/kind-start.sh),
+// The web UI of every node of the 3-node KIND cluster (kindctl start probler 3 0 --port 2443),
 // and what each of them shows of the inventory.
 
 import { Browser, Page, devices, expect } from '@playwright/test';
@@ -15,7 +15,7 @@ import { DesktopNav } from '../pages/DesktopNav';
 import { DesktopTable } from '../pages/DesktopTable';
 import { MobileNav, MobileTable } from '../pages/MobileNav';
 
-/** The web UI of each node: kind-start.sh maps them to consecutive ports. */
+/** The web UI of each node: kindctl maps them to consecutive ports. */
 export const NODES = ['https://localhost:2443', 'https://localhost:2444', 'https://localhost:2445'];
 
 interface Inventory {

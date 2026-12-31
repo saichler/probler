@@ -4,9 +4,9 @@ Layer 8 Ecosystem is licensed under the Apache License, Version 2.0.
 */
 // Environment configuration for the e2e suite.
 //
-// Defaults target the KIND cluster stood up by k8s/kind-start.sh, addressed
-// through the stable host port mapping in k8s/kind-cluster.yaml (containerPort
-// 2443 -> hostPort 2443; probler-webui2 runs with hostNetwork). KIND hands the
+// Defaults target the KIND cluster that k8s/deploy-kind.sh deploys to, addressed
+// through the stable host port mapping of `kindctl start ... --port 2443` (node port
+// 2443 -> localhost:2443 on the first node; probler-webui2 runs with hostNetwork). KIND hands the
 // node a fresh IP on every recreate, so the suite points at localhost:<port>
 // and never at a node IP.
 

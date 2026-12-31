@@ -12,7 +12,7 @@ PEAK=${PEAK:-4}
 OUT=$TANTO/results/s10000-pprof-$(date +%Y%m%d-%H%M); PP=$OUT/pprof
 mkdir -p "$PP"; echo "OUT=$OUT"
 curl -sf -m3 localhost:9080/health >/dev/null || { echo "llmsim down"; exit 1; }
-(cd "$K8S" && ./kind-stop.sh && ./kind-start.sh) > "$OUT/kind-refresh.log" 2>&1 || { echo "kind-start failed"; exit 1; }
+(cd "$K8S" && ./sim-stop.sh && kindctl stop probler && kindctl start probler 3 0 --port 2443 && ./deploy-kind.sh) > "$OUT/kind-refresh.log" 2>&1 || { echo "cluster refresh failed"; exit 1; }
 echo "$(date +%T) cluster up"
 (cd "$TANTO" && N=10000 OUT=$OUT ./run-scale-test.sh seed > "$OUT/run-seed.log" 2>&1)
 (cd "$TANTO" && N=10000 ./reprepare.sh > "$OUT/reprepare.log" 2>&1)

@@ -25,7 +25,7 @@ let expected: Awaited<ReturnType<typeof expectedDevices>>;
 
 test.beforeAll(async () => {
     for (const name of ['probler-vnet', 'probler-box', 'probler-gpu', 'probler-webui2', GROUPED]) {
-        expect(replicasOf(name), `${name} does not run on every node: use NODES=3 k8s/kind-start.sh`).toBe(NODES.length);
+        expect(replicasOf(name), `${name} does not run on every node: use a 3-node cluster`).toBe(NODES.length);
     }
     const api = await Api.login();
     expected = await expectedDevices(api);

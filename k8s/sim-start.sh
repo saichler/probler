@@ -63,5 +63,5 @@ else
 fi
 echo "Simulated devices: $(device_count)"
 
-# Let KIND nodes reach the simulator (idempotent; re-run after kind-start creates the network).
+# Let KIND nodes reach the simulator (idempotent; re-run after kindctl creates the network).
 "${SCRIPT_DIR}/sim-route-kind.sh" || true

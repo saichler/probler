@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+# Deploy probler into the KIND cluster made by kindctl
+# (https://github.com/saichler/kindctl). The 3-node cluster, like the live one:
+#   kindctl start probler 3 0 --port 2443
+# gives every node its own vnet, inventory services and web UI (on localhost
+# ports 2443, 2444, ...). `kindctl stop probler` deletes it.
 set -e
 
 CLUSTER_NAME="probler"
@@ -8,27 +13,9 @@ CLUSTER_NAME="probler"
 # cluster was created last would otherwise own every kubectl call here --
 # which is how one project's pods end up inside another's cluster.
 KUBECTL=(kubectl --context "kind-${CLUSTER_NAME}")
-KIND_CONFIG="kind-cluster.yaml"
-# The default, 3 nodes, is a cluster like the live one: every node has its own vnet, inventory
-# services and web UI (on localhost ports 2443, 2444, ...).
-NODES="${NODES:-3}"
-case "${NODES}" in [1-9]) ;; *) echo "NODES=${NODES}: expected 1 to 9"; exit 1 ;; esac
 # The services that run on every node.
 PER_NODE="probler-vnet probler-logs probler-box probler-gpu probler-k8s probler-webui2 probler-log-agent probler-chat-users"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-
-# Install KIND if not present
-if ! command -v kind &>/dev/null; then
-  echo "kind not found — installing..."
-  if [[ "$(uname)" == "Darwin" ]]; then
-    brew install kind
-  else
-    curl -Lo ./kind https://kind.sigs.k8s.io/dl/latest/kind-linux-amd64
-    chmod +x ./kind
-    sudo mv ./kind /usr/local/bin/kind
-  fi
-  echo "kind installed: $(kind version)"
-fi
 
 # Simulated devices (l8opensim on the host) feed the network/GPU pipeline.
 # SKIP_SIM=1 deploys without them.
@@ -36,57 +23,27 @@ if [ -z "${SKIP_SIM}" ]; then
   "${SCRIPT_DIR}/sim-start.sh"
 fi
 
-# Check if cluster already exists
-if kind get clusters 2>/dev/null | grep -q "^${CLUSTER_NAME}$"; then
-  echo "KIND cluster '${CLUSTER_NAME}' already exists."
-  echo "Run ./kind-stop.sh first if you want to recreate it."
+# The cluster is made beforehand with kindctl; this script only deploys into it.
+if ! kind get clusters 2>/dev/null | grep -qx "${CLUSTER_NAME}"; then
+  echo "KIND cluster '${CLUSTER_NAME}' does not exist. Create it first:"
+  echo "  kindctl start ${CLUSTER_NAME} 3 0 --port 2443"
   exit 1
 fi
+# Per-node services get one replica for each node that runs pods.
+NODES="$("${KUBECTL[@]}" get nodes -o jsonpath='{range .items[*]}{.metadata.name} {.spec.taints[*].effect}{"\n"}{end}' |
+  grep -vc NoSchedule)"
 
-# Write cluster config
-cat > "${SCRIPT_DIR}/${KIND_CONFIG}" <<'EOF'
-kind: Cluster
-apiVersion: kind.x-k8s.io/v1alpha4
-nodes:
-  # Single node: kind removes the control-plane NoSchedule taint itself on a
-  # one-node cluster, so do NOT patch nodeRegistration.taints here -- setting
-  # it empty makes kind's own `kubectl taint ... control-plane-` step fail with
-  # `taint "node-role.kubernetes.io/control-plane" not found` and the create
-  # aborts. The port mappings must live on this node because probler-kind.yaml
-  # declares no hostPorts, so host access to 2443/4443 comes only from here.
-  - role: control-plane
-    extraPortMappings:
-      - containerPort: 2443
-        hostPort: 2443
-        protocol: TCP
-      - containerPort: 4443
-        hostPort: 4443
-        protocol: TCP
-EOF
-for ((n = 1; n < NODES; n++)); do
-  cat >> "${SCRIPT_DIR}/${KIND_CONFIG}" <<EOF
-  - role: worker
-    extraPortMappings:
-      - containerPort: 2443
-        hostPort: $((2443 + n))
-        protocol: TCP
-EOF
-done
-
-echo "Creating KIND cluster '${CLUSTER_NAME}' (${NODES} node(s))..."
-kind create cluster --name "${CLUSTER_NAME}" --config "${SCRIPT_DIR}/${KIND_CONFIG}"
-
-echo "Waiting for nodes to be Ready..."
-"${KUBECTL[@]}" wait --for=condition=Ready nodes --all --timeout=120s
-if [ "${NODES}" -gt 1 ]; then
-  # Only a one-node cluster has its control plane open for pods.
-  "${KUBECTL[@]}" taint nodes "${CLUSTER_NAME}-control-plane" node-role.kubernetes.io/control-plane:NoSchedule-
-  # The vnet reads the node's interfaces once, when it starts, to know which pods
-  # are on its own node. A new KIND node has no pod interface yet, so add one.
-  "${KUBECTL[@]}" get nodes -o jsonpath='{range .items[*]}{.metadata.name} {.spec.podCIDR}{"\n"}{end}' |
-    while read -r node cidr; do
-      docker exec "${node}" sh -c "ip link add podnet type bridge && ip addr add ${cidr%.*}.1/32 dev podnet && ip link set podnet up" </dev/null
-    done
+# When the registry runs on this machine (/etc/hosts points its name at
+# loopback), a node would look for it on itself: point the name at the host, as
+# seen from the "kind" network.
+REGISTRY_HOST="registry.layer-8.dev"
+if getent ahostsv4 "${REGISTRY_HOST}" | grep -q '^127\.'; then
+  GATEWAY="$(docker network inspect kind -f '{{range .IPAM.Config}}{{println .Gateway}}{{end}}' | grep -m1 -F .)"
+  echo "Pointing ${REGISTRY_HOST} at ${GATEWAY} on every node..."
+  # /etc/hosts is a mount in a node, so it is rewritten in place.
+  for node in $(kind get nodes --name "${CLUSTER_NAME}" | grep -v external-load-balancer); do
+    docker exec "${node}" sh -c "sed 's/ ${REGISTRY_HOST}\b//' /etc/hosts | grep -v '^${GATEWAY}\b' >/tmp/hosts; echo '${GATEWAY} ${REGISTRY_HOST}' >>/tmp/hosts; cat /tmp/hosts >/etc/hosts"
+  done
 fi
 
 # Phase boundaries come from the manifest itself (not fixed line numbers, which
@@ -145,4 +102,4 @@ echo "Seeding targets and waiting for live data..."
 echo ""
 echo "KIND cluster '${CLUSTER_NAME}' is up and probler is deployed."
 echo "Run 'kubectl get pods -n probler' to check status."
-echo "Run './kind-stop.sh' to tear down."
+echo "Run './sim-stop.sh' and 'kindctl stop ${CLUSTER_NAME}' to tear down."

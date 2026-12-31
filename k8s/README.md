@@ -53,20 +53,19 @@ Wrapper scripts are included:
 
 ## Local Development Setup (KIND + l8opensim + e2e)
 
-Local runs and all testing go through a KIND cluster and the Playwright suite in `../e2e`.
+Local runs and all testing go through a KIND cluster, created and deleted with [kindctl](https://github.com/saichler/kindctl), and the Playwright suite in `../e2e`.
 
 | Script | What it does |
 |--------|--------------|
 | `sim-start.sh` / `sim-stop.sh` | Runs `../l8opensim` on the host (sudo): 19 network devices at 10.20.30.1/24 and 3 GPU servers at 20.20.30.1/24. |
 | `sim-route-kind.sh` | Adds `DOCKER-USER` accept rules between the kind docker bridge and `veth-sim-host` so collector pods reach the simulator. |
-| `kind-start.sh` | `sim-start` -> create cluster -> load images -> deploy in 3 phases -> `sim-route-kind` -> `seed-mocks`. `SKIP_SIM=1` skips the simulator. |
+| `deploy-kind.sh` | `sim-start` -> deploy in 3 phases -> `sim-route-kind` -> `seed-mocks`. `SKIP_SIM=1` skips the simulator. |
 | `seed-mocks.sh` | Waits for the Targets endpoint, registers the simulator targets (`go run ./tests/seed`), then waits until NetworkDevice / GpuDevice / K8SCluster data is live. Re-runnable. |
-| `kind-stop.sh` | Stops the simulator (unless `KEEP_SIM=1`) and deletes the cluster. |
 
 ```bash
-go/build-all-images.sh && k8s/kind-start.sh
+go/build-all-images.sh && kindctl start probler 3 0 --port 2443 && k8s/deploy-kind.sh
 cd e2e && npm install && npx playwright install chromium && npm test
-k8s/kind-stop.sh
+k8s/sim-stop.sh && kindctl stop probler
 ```
 
 All manifests, Kind included, use `imagePullPolicy: Always` (`IfNotPresent` is forbidden). Kind pods pull from Harbor, so push an image before testing it in Kind; images loaded with `kind load` are not used.
