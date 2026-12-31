@@ -58,6 +58,13 @@ spec:
           volumeMounts:
             - name: hdata
               mountPath: /data
+            - name: logs
+              mountPath: /data/logs
+      volumes:
+        - name: logs
+          hostPath:
+            path: /data/logs
+            type: DirectoryOrCreate
   volumeClaimTemplates:
     - metadata:
         name: hdata
@@ -113,6 +120,13 @@ spec:
           volumeMounts:
             - name: hdata
               mountPath: /data
+            - name: logs
+              mountPath: /data/logs
+      volumes:
+        - name: logs
+          hostPath:
+            path: /data/logs
+            type: DirectoryOrCreate
   volumeClaimTemplates:
     - metadata:
         name: hdata
@@ -173,6 +187,13 @@ spec:
           volumeMounts:
             - name: hdata
               mountPath: /data
+            - name: logs
+              mountPath: /data/logs
+      volumes:
+        - name: logs
+          hostPath:
+            path: /data/logs
+            type: DirectoryOrCreate
   volumeClaimTemplates:
     - metadata:
         name: hdata
@@ -233,6 +254,13 @@ spec:
           volumeMounts:
             - name: hdata
               mountPath: /data
+            - name: logs
+              mountPath: /data/logs
+      volumes:
+        - name: logs
+          hostPath:
+            path: /data/logs
+            type: DirectoryOrCreate
   volumeClaimTemplates:
     - metadata:
         name: hdata
@@ -301,6 +329,13 @@ spec:
           volumeMounts:
             - name: hdata
               mountPath: /data
+            - name: logs
+              mountPath: /data/logs
+      volumes:
+        - name: logs
+          hostPath:
+            path: /data/logs
+            type: DirectoryOrCreate
   volumeClaimTemplates:
     - metadata:
         name: hdata
@@ -369,6 +404,13 @@ spec:
           volumeMounts:
             - name: hdata
               mountPath: /data
+            - name: logs
+              mountPath: /data/logs
+      volumes:
+        - name: logs
+          hostPath:
+            path: /data/logs
+            type: DirectoryOrCreate
   volumeClaimTemplates:
     - metadata:
         name: hdata
@@ -437,6 +479,13 @@ spec:
           volumeMounts:
             - name: hdata
               mountPath: /data
+            - name: logs
+              mountPath: /data/logs
+      volumes:
+        - name: logs
+          hostPath:
+            path: /data/logs
+            type: DirectoryOrCreate
   volumeClaimTemplates:
     - metadata:
         name: hdata
@@ -500,6 +549,13 @@ spec:
           volumeMounts:
             - name: hdata
               mountPath: /data
+            - name: logs
+              mountPath: /data/logs
+      volumes:
+        - name: logs
+          hostPath:
+            path: /data/logs
+            type: DirectoryOrCreate
   volumeClaimTemplates:
     - metadata:
         name: hdata
@@ -570,6 +626,13 @@ spec:
           volumeMounts:
             - name: hdata
               mountPath: /data
+            - name: logs
+              mountPath: /data/logs
+      volumes:
+        - name: logs
+          hostPath:
+            path: /data/logs
+            type: DirectoryOrCreate
   volumeClaimTemplates:
     - metadata:
         name: hdata
@@ -649,6 +712,13 @@ spec:
           volumeMounts:
             - name: hdata
               mountPath: /data
+            - name: logs
+              mountPath: /data/logs
+      volumes:
+        - name: logs
+          hostPath:
+            path: /data/logs
+            type: DirectoryOrCreate
   volumeClaimTemplates:
     - metadata:
         name: hdata
@@ -777,6 +847,13 @@ spec:
           volumeMounts:
             - name: hdata
               mountPath: /data
+            - name: logs
+              mountPath: /data/logs
+      volumes:
+        - name: logs
+          hostPath:
+            path: /data/logs
+            type: DirectoryOrCreate
   volumeClaimTemplates:
     - metadata:
         name: hdata
@@ -844,6 +921,13 @@ spec:
           volumeMounts:
             - name: hdata
               mountPath: /data
+            - name: logs
+              mountPath: /data/logs
+      volumes:
+        - name: logs
+          hostPath:
+            path: /data/logs
+            type: DirectoryOrCreate
   volumeClaimTemplates:
     - metadata:
         name: hdata
@@ -916,10 +1000,16 @@ spec:
           volumeMounts:
             - name: hdata
               mountPath: /data
+            - name: logs
+              mountPath: /data/logs
             - name: llmsim-ca
               mountPath: /etc/llmsim
               readOnly: true
       volumes:
+        - name: logs
+          hostPath:
+            path: /data/logs
+            type: DirectoryOrCreate
         - name: llmsim-ca
           configMap:
             name: llmsim-ca
@@ -984,6 +1074,13 @@ spec:
           volumeMounts:
             - name: hdata
               mountPath: /data
+            - name: logs
+              mountPath: /data/logs
+      volumes:
+        - name: logs
+          hostPath:
+            path: /data/logs
+            type: DirectoryOrCreate
   volumeClaimTemplates:
     - metadata:
         name: hdata
@@ -1053,6 +1150,13 @@ spec:
           volumeMounts:
             - name: hdata
               mountPath: /data
+            - name: logs
+              mountPath: /data/logs
+      volumes:
+        - name: logs
+          hostPath:
+            path: /data/logs
+            type: DirectoryOrCreate
   volumeClaimTemplates:
     - metadata:
         name: hdata
@@ -1125,6 +1229,13 @@ spec:
           volumeMounts:
             - name: hdata
               mountPath: /data
+            - name: logs
+              mountPath: /data/logs
+      volumes:
+        - name: logs
+          hostPath:
+            path: /data/logs
+            type: DirectoryOrCreate
   volumeClaimTemplates:
     - metadata:
         name: hdata
@@ -1182,6 +1293,14 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: status.hostIP
+          volumeMounts:
+            - name: logs
+              mountPath: /data/logs
+      volumes:
+        - name: logs
+          hostPath:
+            path: /data/logs
+            type: DirectoryOrCreate
 
 ---
 # l8collector-admission: admission controller (applied in deploy-kind.sh phase 3)
@@ -1603,10 +1722,16 @@ spec:
           volumeMounts:
             - name: hdata
               mountPath: /data
+            - name: logs
+              mountPath: /data/logs
             - name: tls
               mountPath: /data/admission
               readOnly: true
       volumes:
+        - name: logs
+          hostPath:
+            path: /data/logs
+            type: DirectoryOrCreate
         - name: tls
           secret:
             secretName: l8collector-admission-tls
